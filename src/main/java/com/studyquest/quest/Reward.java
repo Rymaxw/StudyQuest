@@ -64,8 +64,13 @@ public final class Reward implements Serializable {
         if (Double.isNaN(factor) || Double.isInfinite(factor) || Double.compare(factor, 0.0) < 0) {
             throw new IllegalArgumentException("Faktor pengali reward tidak valid.");
         }
-        int newXp = (int) Math.round(xp * factor);
-        int newGold = (int) Math.round(gold * factor);
+        double scaledXp = xp * factor;
+        double scaledGold = gold * factor;
+        if (!Double.isFinite(scaledXp) || !Double.isFinite(scaledGold)) {
+            throw new ArithmeticException("Hasil perkalian reward melebihi batas maksimum.");
+        }
+        int newXp = Math.toIntExact(Math.round(scaledXp));
+        int newGold = Math.toIntExact(Math.round(scaledGold));
         return new Reward(newXp, newGold, bonusItem);
     }
 
@@ -77,6 +82,9 @@ public final class Reward implements Serializable {
      */
     public Reward plus(Reward other) {
         Objects.requireNonNull(other, "Reward tambahan wajib diisi.");
+        if (this.bonusItem != null && other.bonusItem != null) {
+            throw new IllegalArgumentException("Tidak dapat menggabungkan dua reward yang sama-sama memiliki item bonus.");
+        }
         int totalXp = Math.addExact(this.xp, other.xp);
         int totalGold = Math.addExact(this.gold, other.gold);
         Item combinedItem = this.bonusItem != null ? this.bonusItem : other.bonusItem;

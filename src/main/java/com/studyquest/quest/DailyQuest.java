@@ -59,12 +59,33 @@ public class DailyQuest extends Quest {
     }
 
     @Override
+    public boolean isOverdue(LocalDate today) {
+        return false;
+    }
+
+    @Override
+    public long getDaysLate(LocalDate today) {
+        return 0;
+    }
+
+    @Override
     public void setDeadline(LocalDate deadline) {
         throw new UnsupportedOperationException("Deadline Daily quest otomatis mengikuti hari ini.");
     }
 
     @Override
+    protected Reward applyLatePenalty(Reward reward, LocalDate today) {
+        return reward;
+    }
+
+    @Override
     protected void validateBeforeComplete(LocalDate today) {
+        if (today.isBefore(getCreatedAt())) {
+            throw new IllegalArgumentException("Tanggal penyelesaian tidak boleh sebelum tanggal pembuatan quest.");
+        }
+        if (status == QuestStatus.FAILED) {
+            throw new IllegalStateException("Quest yang sudah gagal tidak dapat diselesaikan.");
+        }
         refreshForDate(today);
         if (lastCompletedDate != null && !lastCompletedDate.isBefore(today)) {
             throw new IllegalStateException("Daily quest sudah diselesaikan hari ini.");

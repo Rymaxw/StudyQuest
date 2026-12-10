@@ -33,12 +33,12 @@ public abstract class Quest implements Serializable {
         }
         this.id = id;
         this.createdAt = Objects.requireNonNull(createdAt, "Tanggal pembuatan quest wajib diisi.");
+        this.status = QuestStatus.ACTIVE;
+        this.completedAt = null;
         setTitle(title);
         setDescription(description);
         setDifficulty(difficulty);
         validateAndSetDeadline(deadline);
-        this.status = QuestStatus.ACTIVE;
-        this.completedAt = null;
     }
 
     /**
@@ -107,6 +107,12 @@ public abstract class Quest implements Serializable {
         this.completedAt = today;
     }
 
+    protected final void requireActiveForEdit() {
+        if (status != QuestStatus.ACTIVE) {
+            throw new IllegalStateException("Quest yang sudah selesai atau gagal tidak dapat diubah.");
+        }
+    }
+
     protected final void updateDeadlineInternal(LocalDate newDeadline) {
         this.deadline = Objects.requireNonNull(newDeadline, "Deadline quest wajib diisi.");
     }
@@ -139,6 +145,7 @@ public abstract class Quest implements Serializable {
     }
 
     public void setTitle(String title) {
+        requireActiveForEdit();
         if (title == null || title.strip().isEmpty() || title.strip().length() > MAX_TITLE_LENGTH) {
             throw new IllegalArgumentException("Judul quest harus 1 sampai 100 karakter.");
         }
@@ -150,6 +157,7 @@ public abstract class Quest implements Serializable {
     }
 
     public void setDescription(String description) {
+        requireActiveForEdit();
         this.description = description == null ? "" : description.strip();
     }
 
@@ -158,6 +166,7 @@ public abstract class Quest implements Serializable {
     }
 
     public void setDeadline(LocalDate deadline) {
+        requireActiveForEdit();
         validateAndSetDeadline(deadline);
     }
 
@@ -166,6 +175,7 @@ public abstract class Quest implements Serializable {
     }
 
     public void setDifficulty(Difficulty difficulty) {
+        requireActiveForEdit();
         this.difficulty = Objects.requireNonNull(difficulty, "Tingkat kesulitan wajib diisi.");
     }
 

@@ -1,9 +1,13 @@
 package com.studyquest.quest;
 
 import java.time.LocalDate;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Deque;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Quest mingguan bertahap dengan minimal satu sub-tugas dan pengali reward 2,5x.
@@ -85,14 +89,27 @@ public class WeeklyQuest extends Quest {
         if (status != QuestStatus.ACTIVE) {
             throw new IllegalStateException("Sub-tugas hanya dapat diubah saat quest masih aktif.");
         }
-        replaceSubTasks(newSubTasks);
+        List<String> validated = validateSubTasks(newSubTasks);
+        Map<String, Deque<Boolean>> previousDone = new HashMap<>();
+        for (int i = 0; i < subTasks.size(); i++) {
+            previousDone.computeIfAbsent(subTasks.get(i), key -> new ArrayDeque<>())
+                    .addLast(Boolean.TRUE.equals(doneFlags.get(i)));
+        }
+        subTasks.clear();
+        doneFlags.clear();
+        for (String task : validated) {
+            subTasks.add(task);
+            Deque<Boolean> flags = previousDone.get(task);
+            boolean preserved = flags != null && !flags.isEmpty() && Boolean.TRUE.equals(flags.removeFirst());
+            doneFlags.add(preserved);
+        }
     }
 
     public boolean isOverduePenaltyApplied() {
         return overduePenaltyApplied;
     }
 
-    public void markOverduePenaltyApplied() {
+    void markOverduePenaltyApplied() {
         this.overduePenaltyApplied = true;
     }
 
@@ -100,11 +117,11 @@ public class WeeklyQuest extends Quest {
         return failedPenaltyApplied;
     }
 
-    public void markFailedPenaltyApplied() {
+    void markFailedPenaltyApplied() {
         this.failedPenaltyApplied = true;
     }
 
-    public void markFailed() {
+    void markFailed() {
         if (status == QuestStatus.ACTIVE) {
             this.status = QuestStatus.FAILED;
         }
@@ -128,6 +145,16 @@ public class WeeklyQuest extends Quest {
     }
 
     private void replaceSubTasks(List<String> sourceSubTasks) {
+        List<String> validated = validateSubTasks(sourceSubTasks);
+        subTasks.clear();
+        doneFlags.clear();
+        subTasks.addAll(validated);
+        for (int i = 0; i < validated.size(); i++) {
+            doneFlags.add(Boolean.FALSE);
+        }
+    }
+
+    private List<String> validateSubTasks(List<String> sourceSubTasks) {
         if (sourceSubTasks == null || sourceSubTasks.isEmpty()) {
             throw new IllegalArgumentException("Weekly quest wajib memiliki minimal 1 sub-tugas.");
         }
@@ -138,11 +165,6 @@ public class WeeklyQuest extends Quest {
             }
             validated.add(task.strip());
         }
-        subTasks.clear();
-        doneFlags.clear();
-        subTasks.addAll(validated);
-        for (int i = 0; i < validated.size(); i++) {
-            doneFlags.add(Boolean.FALSE);
-        }
+        return validated;
     }
 }

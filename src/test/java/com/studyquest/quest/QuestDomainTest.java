@@ -10,6 +10,7 @@ import java.time.LocalDate;
 import java.util.List;
 import com.studyquest.character.Character;
 import com.studyquest.character.Warrior;
+import com.studyquest.item.Item;
 import org.junit.jupiter.api.Test;
 
 class QuestDomainTest {
@@ -155,6 +156,138 @@ class QuestDomainTest {
         assertEquals(weekly.getTitle(), restored.getTitle());
         assertEquals(0, Double.compare(0.5, restored.getSubTaskProgress()));
         assertEquals(Difficulty.EXTREME, restored.getDifficulty());
+    }
+
+    @Test
+    void weeklyQuestDeadlineBoundariesApplyExactRules() {
+        Character hero = new Warrior("Nabil");
+        LocalDate deadline = BASE_DATE.plusDays(3);
+
+        WeeklyQuest onDeadline = new WeeklyQuest(10, "Tepat waktu", "", deadline,
+                Difficulty.MEDIUM, List.of("Sub 1"), BASE_DATE);
+        onDeadline.toggleSubTask(0);
+        Reward full = onDeadline.complete(hero, deadline);
+        assertEquals(100, full.getXp());
+        assertEquals(50, full.getGold());
+
+        WeeklyQuest oneDayLate = new WeeklyQuest(11, "Telat 1 hari", "", deadline,
+                Difficulty.MEDIUM, List.of("Sub 1"), BASE_DATE);
+        oneDayLate.toggleSubTask(0);
+        assertTrue(oneDayLate.isOverdue(deadline.plusDays(1)));
+        assertEquals(1, oneDayLate.getDaysLate(deadline.plusDays(1)));
+        Reward lateOne = oneDayLate.complete(hero, deadline.plusDays(1));
+        assertEquals(50, lateOne.getXp());
+        assertEquals(25, lateOne.getGold());
+
+        WeeklyQuest threeDaysLate = new WeeklyQuest(12, "Telat 3 hari", "", deadline,
+                Difficulty.MEDIUM, List.of("Sub 1"), BASE_DATE);
+        threeDaysLate.toggleSubTask(0);
+        assertEquals(3, threeDaysLate.getDaysLate(deadline.plusDays(3)));
+        Reward lateThree = threeDaysLate.complete(hero, deadline.plusDays(3));
+        assertEquals(50, lateThree.getXp());
+        assertEquals(25, lateThree.getGold());
+    }
+
+    @Test
+    void dailyQuestNeverOverdueRejectsBackdatedCompletionAndSerializes() throws Exception {
+        Character hero = new Warrior("Nabil");
+        DailyQuest daily = new DailyQuest(13, "Catatan kuliah", "Ringkas", Difficulty.MEDIUM, BASE_DATE);
+
+        assertFalse(daily.isOverdue(BASE_DATE.plusDays(1)));
+        assertFalse(daily.isOverdue(BASE_DATE.plusDays(5)));
+        assertEquals(0, daily.getDaysLate(BASE_DATE.plusDays(5)));
+
+        assertThrows(IllegalArgumentException.class, () -> daily.complete(hero, BASE_DATE.minusDays(1)));
+
+        daily.complete(hero, BASE_DATE);
+
+        ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+        try (ObjectOutputStream out = new ObjectOutputStream(buffer)) {
+            out.writeObject(daily);
+        }
+        DailyQuest restored;
+        try (ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(buffer.toByteArray()))) {
+            restored = (DailyQuest) in.readObject();
+        }
+        assertEquals(BASE_DATE, restored.getLastCompletedDate());
+        assertEquals(QuestStatus.COMPLETED, restored.getStatus());
+        assertEquals(BASE_DATE, restored.getDeadline());
+    }
+
+    @Test
+    void completedAndFailedQuestsCannotBeEditedOrCompletedAgain() {
+        Character hero = new Warrior("Nabil");
+        LocalDate deadline = BASE_DATE.plusDays(2);
+
+        WeeklyQuest completed = new WeeklyQuest(14, "Sudah selesai", "Desc", deadline,
+                Difficulty.EASY, List.of("Sub 1"), BASE_DATE);
+        completed.toggleSubTask(0);
+        completed.complete(hero, BASE_DATE);
+
+        assertThrows(IllegalStateException.class, () -> completed.complete(hero, BASE_DATE));
+        assertThrows(IllegalStateException.class, () -> completed.setTitle("Ubah"));
+        assertThrows(IllegalStateException.class, () -> completed.setDescription("Ubah"));
+        assertThrows(IllegalStateException.class, () -> completed.setDeadline(deadline.plusDays(1)));
+        assertThrows(IllegalStateException.class, () -> completed.setDifficulty(Difficulty.HARD));
+
+        WeeklyQuest failed = new WeeklyQuest(15, "Gagal", "Desc", deadline,
+                Difficulty.EASY, List.of("Sub 1"), BASE_DATE);
+        failed.markOverduePenaltyApplied();
+        failed.markFailedPenaltyApplied();
+        failed.markFailed();
+
+        assertTrue(failed.isOverduePenaltyApplied());
+        assertTrue(failed.isFailedPenaltyApplied());
+        assertEquals(QuestStatus.FAILED, failed.getStatus());
+        assertThrows(IllegalStateException.class, () -> failed.complete(hero, BASE_DATE));
+        assertThrows(IllegalStateException.class, () -> failed.setTitle("Ubah"));
+        assertThrows(IllegalStateException.class, () -> failed.setDeadline(deadline.plusDays(1)));
+    }
+
+    @Test
+    void weeklyQuestSetSubTasksPreservesProgressAndRemainsAtomicOnError() {
+        WeeklyQuest weekly = new WeeklyQuest(16, "Proyek", "", BASE_DATE.plusDays(5),
+                Difficulty.HARD, List.of("Desain", "Implementasi"), BASE_DATE);
+        weekly.toggleSubTask(0);
+
+        weekly.setSubTasks(List.of("Desain", "Implementasi", "Testing"));
+        assertEquals(List.of("Desain", "Implementasi", "Testing"), weekly.getSubTasks());
+        assertEquals(List.of(true, false, false), weekly.getDoneFlags());
+
+        assertThrows(IllegalArgumentException.class, () -> weekly.setSubTasks(List.of("Desain", "   ")));
+        assertEquals(List.of("Desain", "Implementasi", "Testing"), weekly.getSubTasks());
+        assertEquals(List.of(true, false, false), weekly.getDoneFlags());
+    }
+
+    @Test
+    void rewardMultiplyAndPlusValidateEdgeCases() {
+        Item potion = new TestItem("item_1", "Potion", 20, 1);
+        Item elixir = new TestItem("item_2", "Elixir", 50, 2);
+
+        Reward base = new Reward(100, 50, potion);
+        assertThrows(IllegalArgumentException.class, () -> base.multiply(-0.5));
+        assertThrows(IllegalArgumentException.class, () -> base.multiply(Double.NaN));
+        assertThrows(IllegalArgumentException.class, () -> base.multiply(Double.POSITIVE_INFINITY));
+        assertThrows(ArithmeticException.class, () -> base.multiply(1e12));
+        assertThrows(ArithmeticException.class, () -> base.multiply(Double.MAX_VALUE));
+
+        Reward combined = base.plus(new Reward(40, 25));
+        assertEquals(140, combined.getXp());
+        assertEquals(75, combined.getGold());
+        assertEquals(potion, combined.getBonusItem());
+
+        Reward fromRight = new Reward(10, 5).plus(new Reward(20, 10, elixir));
+        assertEquals(elixir, fromRight.getBonusItem());
+
+        assertThrows(IllegalArgumentException.class, () -> base.plus(new Reward(10, 5, elixir)));
+    }
+
+    private static final class TestItem extends Item {
+        private static final long serialVersionUID = 1L;
+
+        private TestItem(String id, String name, int price, int minLevel) {
+            super(id, name, price, minLevel);
+        }
     }
 
     private static void assertDailyReward(Character hero, Difficulty difficulty, int expectedXp, int expectedGold) {
