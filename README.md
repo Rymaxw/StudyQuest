@@ -44,18 +44,9 @@ StudyQuest/
 
 ---
 
-## Panduan Kerja Tim (Workflow Git)
+## Clone Repository
 
-1. **Clone Repository:**
-   ```bash
-   git clone https://github.com/Rymaxw/StudyQuest.git
-   cd StudyQuest
-   ```
-
-2. **Baca Acuan Dokumentasi:**
-   Mulai dari `Docs/7. Panduan Role per Modul - StudyQuest.md`, bagian "Aturan bersama" dan bagian modulmu. Bagian itu menunjuk bagian PRD, TRD, AFD, DBD, BSD, dan IPD yang perlu dibaca. Kalau memakai coding agent, salin prompt di akhir bagian modulmu.
-
-   Acuan terbaru: Revisi 1.3. Data disimpan lokal, pelemahan boss hanya mengurangi HP, dan aturan Daily serta klaim hadiah telah disetujui. Max memegang `MainApp`, `Router`, `HubView`, dan `theme.css`; Marcell memegang kerangka `GameController`. Detailnya ada di PRD §14 dan panduan role.
-
-3. **Buat Branch Sendiri:**
-   Jangan pernah push langsung ke branch `main`. Setiap anggota bekerja pada branch modulnya masing-masing lalu mengajukan Pull Request ke `main`.
+```bash
+git clone https://github.com/Rymaxw/StudyQuest.git
+cd StudyQuest
+```
