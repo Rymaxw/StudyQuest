@@ -89,9 +89,10 @@ public abstract class Item implements Purchasable, Serializable {
         if (this == o) {
             return true;
         }
-        if (!(o instanceof Item other)) {
+        if (o == null || getClass() != o.getClass()) {
             return false;
         }
+        Item other = (Item) o;
         return Objects.equals(this.id, other.id);
     }
 

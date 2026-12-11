@@ -69,25 +69,25 @@ public class Equipment extends Item implements Usable {
      */
     @Override
     public boolean use(Character target) {
-        if (!canUse(target)) {
+        if (!canUse(target) || this.equipped || target.getInventory() == null) {
             return false;
         }
-        if (target.getInventory() != null) {
-            target.getInventory().equip(this, target);
-        } else {
-            equip(target);
+        Inventory inv = target.getInventory();
+        if (!inv.containsExactReference(this)) {
+            return false;
         }
+        inv.equip(this, target);
         return true;
     }
 
-    public void equip(Character c) {
+    void equip(Character c) {
         if (c != null && !this.equipped) {
             applyBonuses(c, 1);
             this.equipped = true;
         }
     }
 
-    public void unequip(Character c) {
+    void unequip(Character c) {
         if (c != null && this.equipped) {
             applyBonuses(c, -1);
             this.equipped = false;
@@ -153,16 +153,24 @@ public class Equipment extends Item implements Usable {
         return "EQUIPMENT";
     }
 
-    private void applyBonuses(Character c, int sign) {
-        if (this.bonusHp != 0 && Math.addExact(c.getMaxHp(), sign * this.bonusHp) < 1) {
+    void validateBonuses(Character c, int sign) {
+        validateBonusesAgainst(c.getMaxHp(), c.getAttack(), c.getIntelligence(), sign);
+    }
+
+    void validateBonusesAgainst(int baseMaxHp, int baseAtk, int baseInt, int sign) {
+        if (this.bonusHp != 0 && Math.addExact(baseMaxHp, sign * this.bonusHp) < 1) {
             throw new IllegalArgumentException("Stat HP tidak boleh di bawah batas minimum.");
         }
-        if (this.bonusAtk != 0 && Math.addExact(c.getAttack(), sign * this.bonusAtk) < 0) {
+        if (this.bonusAtk != 0 && Math.addExact(baseAtk, sign * this.bonusAtk) < 0) {
             throw new IllegalArgumentException("Stat ATK tidak boleh di bawah batas minimum.");
         }
-        if (this.bonusInt != 0 && Math.addExact(c.getIntelligence(), sign * this.bonusInt) < 0) {
+        if (this.bonusInt != 0 && Math.addExact(baseInt, sign * this.bonusInt) < 0) {
             throw new IllegalArgumentException("Stat INT tidak boleh di bawah batas minimum.");
         }
+    }
+
+    private void applyBonuses(Character c, int sign) {
+        validateBonuses(c, sign);
         if (this.bonusHp != 0) {
             c.modifyStat(StatType.HP, sign * this.bonusHp);
         }

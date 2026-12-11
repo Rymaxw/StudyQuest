@@ -27,8 +27,9 @@ public final class Inventory implements Serializable {
     }
 
     public Inventory(int capacity) {
-        if (capacity <= 0 || capacity > MAX_CAPACITY) {
-            throw new IllegalArgumentException("Kapasitas inventory harus antara 1 dan " + MAX_CAPACITY + ".");
+        if (capacity < INITIAL_CAPACITY || capacity > MAX_CAPACITY) {
+            throw new IllegalArgumentException(
+                    "Kapasitas inventory harus antara " + INITIAL_CAPACITY + " dan " + MAX_CAPACITY + ".");
         }
         this.items = new ArrayList<>();
         this.equipped = new EnumMap<>(EquipSlot.class);
@@ -47,8 +48,7 @@ public final class Inventory implements Serializable {
         if (isFull()) {
             throw new InventoryFullException(this.capacity);
         }
-        if (containsExactReference(item)
-                || (item instanceof Equipment eq && this.equipped.get(eq.getSlot()) == eq)) {
+        if (!canAddReference(item)) {
             throw new IllegalArgumentException("Objek item sudah ada di tas atau sedang terpasang.");
         }
         this.items.add(item);
@@ -58,17 +58,11 @@ public final class Inventory implements Serializable {
         if (item == null) {
             return false;
         }
-        for (int idx = 0; idx < this.items.size(); idx++) {
-            if (this.items.get(idx) == item) {
-                this.items.remove(idx);
-                return true;
-            }
-        }
-        return this.items.remove(item);
+        return removeExactReference(item);
     }
 
     public boolean contains(Item item) {
-        return item != null && this.items.contains(item);
+        return item != null && containsExactReference(item);
     }
 
     /**
@@ -80,24 +74,23 @@ public final class Inventory implements Serializable {
      */
     public boolean useItem(Item item, Character character) {
         Objects.requireNonNull(character, "Karakter wajib diisi.");
-        if (item == null || !this.items.contains(item)) {
+        if (item == null || !containsExactReference(item)) {
             return false;
         }
 
-        Item targetItem = findOwnedInstance(item);
-        if (targetItem instanceof Equipment eq) {
-            if (!eq.canUse(character)) {
+        if (item instanceof Equipment eq) {
+            if (!eq.canUse(character) || eq.isEquipped()) {
                 return false;
             }
             equip(eq, character);
             return true;
         }
 
-        if (targetItem instanceof Usable usable) {
+        if (item instanceof Usable usable) {
             if (!usable.use(character)) {
                 return false;
             }
-            removeItem(targetItem);
+            removeExactReference(item);
             return true;
         }
 
@@ -105,7 +98,7 @@ public final class Inventory implements Serializable {
     }
 
     /**
-     * Memasang equipment ke slot yang sesuai dan mengembalikan equipment lama ke tas (BSD §4.5).
+     * Memasang equipment milik tas ke slot yang sesuai dan mengembalikan equipment lama ke tas (BSD §4.5).
      * Item yang sedang terpasang tidak berada di daftar {@code items}.
      *
      * @param equipment equipment yang akan dipasang
@@ -114,34 +107,42 @@ public final class Inventory implements Serializable {
     public void equip(Equipment equipment, Character character) {
         Objects.requireNonNull(equipment, "Equipment wajib diisi.");
         Objects.requireNonNull(character, "Karakter wajib diisi.");
-        if (!equipment.canUse(character)) {
-            throw new IllegalStateException(
-                    "Level karakter minimal " + equipment.getMinLevel() + " untuk memasang equipment ini.");
-        }
 
         Equipment old = this.equipped.get(equipment.getSlot());
         if (old == equipment && equipment.isEquipped()) {
-            removeExactReference(equipment);
             return;
         }
         if (equipment.isEquipped()) {
             throw new IllegalStateException("Equipment sudah sedang terpasang.");
         }
-
-        boolean wasInBag = containsExactReference(equipment);
-        if (!wasInBag && old != null && isFull()) {
-            throw new InventoryFullException(this.capacity);
+        if (!containsExactReference(equipment)) {
+            throw new IllegalArgumentException("Equipment tidak ada di dalam inventory.");
+        }
+        if (!equipment.canUse(character)) {
+            throw new IllegalStateException(
+                    "Level karakter minimal " + equipment.getMinLevel() + " untuk memasang equipment ini.");
         }
 
-        if (wasInBag) {
-            removeExactReference(equipment);
+        int afterUnequipHp = character.getMaxHp();
+        int afterUnequipAtk = character.getAttack();
+        int afterUnequipInt = character.getIntelligence();
+        if (old != null) {
+            old.validateBonuses(character, -1);
+            afterUnequipHp -= old.getBonusHp();
+            afterUnequipAtk -= old.getBonusAtk();
+            afterUnequipInt -= old.getBonusInt();
         }
+        equipment.validateBonusesAgainst(afterUnequipHp, afterUnequipAtk, afterUnequipInt, 1);
+
         if (old != null) {
             old.unequip(character);
+        }
+        equipment.equip(character);
+
+        removeExactReference(equipment);
+        if (old != null) {
             this.items.add(old);
         }
-
-        equipment.equip(character);
         this.equipped.put(equipment.getSlot(), equipment);
     }
 
@@ -152,9 +153,8 @@ public final class Inventory implements Serializable {
      * @param character karakter pemilik
      */
     public void unequip(EquipSlot slot, Character character) {
-        if (slot == null || character == null) {
-            return;
-        }
+        Objects.requireNonNull(slot, "Slot equipment wajib diisi.");
+        Objects.requireNonNull(character, "Karakter wajib diisi.");
         Equipment eq = this.equipped.get(slot);
         if (eq == null) {
             return;
@@ -162,8 +162,8 @@ public final class Inventory implements Serializable {
         if (isFull()) {
             throw new InventoryFullException(this.capacity);
         }
-        this.equipped.remove(slot);
         eq.unequip(character);
+        this.equipped.remove(slot);
         this.items.add(eq);
     }
 
@@ -174,8 +174,8 @@ public final class Inventory implements Serializable {
         if (this.equipped.get(equipment.getSlot()) != equipment) {
             return false;
         }
-        this.equipped.remove(equipment.getSlot());
         equipment.unequip(character);
+        this.equipped.remove(equipment.getSlot());
         return true;
     }
 
@@ -248,6 +248,11 @@ public final class Inventory implements Serializable {
         return this.capacity;
     }
 
+    /**
+     * Memeriksa apakah jumlah item di tas sudah mencapai kapasitas maksimal saat ini.
+     *
+     * @return true jika tas penuh
+     */
     public boolean isFull() {
         return this.items.size() >= this.capacity;
     }
@@ -263,7 +268,17 @@ public final class Inventory implements Serializable {
         return containsExactReference(equipment) || this.equipped.get(equipment.getSlot()) == equipment;
     }
 
-    private boolean containsExactReference(Item item) {
+    boolean canAddReference(Item item) {
+        if (item == null || containsExactReference(item)) {
+            return false;
+        }
+        if (item instanceof Equipment eq && (eq.isEquipped() || this.equipped.get(eq.getSlot()) == eq)) {
+            return false;
+        }
+        return true;
+    }
+
+    boolean containsExactReference(Item item) {
         for (Item existing : this.items) {
             if (existing == item) {
                 return true;
@@ -280,20 +295,6 @@ public final class Inventory implements Serializable {
             }
         }
         return false;
-    }
-
-    private Item findOwnedInstance(Item query) {
-        for (Item item : this.items) {
-            if (item == query) {
-                return item;
-            }
-        }
-        for (Item item : this.items) {
-            if (item.equals(query)) {
-                return item;
-            }
-        }
-        return query;
     }
 
     private static void requireNonNegative(int amount) {

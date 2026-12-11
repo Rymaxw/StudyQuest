@@ -5,7 +5,6 @@ import com.studyquest.character.StatType;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 
 /**
  * Mengelola katalog toko, transaksi jual-beli, upgrade equipment, dan perluasan tas.
@@ -100,8 +99,13 @@ public class Shop implements Serializable {
             throw new InventoryFullException(inv.getCapacity());
         }
 
+        Item purchased = copyItem(item);
+        if (!inv.canAddReference(purchased)) {
+            throw new IllegalArgumentException("Objek item sudah ada di tas atau sedang terpasang.");
+        }
+
         inv.spendGold(item.getPrice());
-        inv.addItem(copyItem(item));
+        inv.addItem(purchased);
     }
 
     /**
@@ -112,7 +116,7 @@ public class Shop implements Serializable {
      * @return gold yang diperoleh (0 jika item tidak dimiliki)
      */
     public int sell(Item item, Character character) {
-        if (item == null || character == null || character.getInventory() == null) {
+        if (item == null || character == null || character.getInventory() == null || isCatalogTemplate(item)) {
             return 0;
         }
 
@@ -125,24 +129,13 @@ public class Shop implements Serializable {
             return earned;
         }
 
-        if (!inv.contains(item)) {
-            if (item instanceof Equipment eq && eq.getId() != null) {
-                Equipment equippedMatch = inv.getEquipped(eq.getSlot());
-                if (equippedMatch != null && Objects.equals(equippedMatch.getId(), eq.getId())) {
-                    int earned = sellPrice(equippedMatch);
-                    Math.addExact(inv.getGold(), earned);
-                    inv.removeEquipped(equippedMatch, character);
-                    inv.addGold(earned);
-                    return earned;
-                }
-            }
+        if (!inv.containsExactReference(item)) {
             return 0;
         }
 
-        Item target = resolveSellTarget(item, inv);
-        int earned = sellPrice(target);
+        int earned = sellPrice(item);
         Math.addExact(inv.getGold(), earned);
-        inv.removeItem(target);
+        inv.removeItem(item);
         inv.addGold(earned);
         return earned;
     }
@@ -251,6 +244,9 @@ public class Shop implements Serializable {
             );
         }
         if (item instanceof Equipment eq) {
+            if (eq.getUpgradeLevel() > 0) {
+                throw new IllegalArgumentException("Equipment yang sudah di-upgrade tidak dapat dibeli ulang.");
+            }
             return new Equipment(
                     eq.getId(),
                     eq.getName(),
@@ -265,20 +261,6 @@ public class Shop implements Serializable {
             );
         }
         return item;
-    }
-
-    private Item resolveSellTarget(Item query, Inventory inv) {
-        for (Item item : inv.getItems()) {
-            if (item == query) {
-                return item;
-            }
-        }
-        for (Item item : inv.getItems()) {
-            if (item.equals(query)) {
-                return item;
-            }
-        }
-        return query;
     }
 
     private static void applyStatDelta(Character character, StatType type, int delta) {
