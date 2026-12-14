@@ -31,8 +31,9 @@ public final class MainApp extends Application {
                 return;
             }
             try {
+                controller.surrenderBattleIfActive();
                 controller.saveNow();
-            } catch (IOException exception) {
+            } catch (IOException | RuntimeException exception) {
                 event.consume();
                 router.inform("Gagal menyimpan", "Progres belum tersimpan. Jendela tetap terbuka; coba lagi.");
             }

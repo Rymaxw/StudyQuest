@@ -7,7 +7,15 @@ import com.studyquest.battle.Monster;
 import org.junit.jupiter.api.Test;
 
 class CharacterTest {
-    private Monster target() { return new Monster("Cible", 10_000, 1) {}; }
+    // Monster kini abstract (Modul 4): stub ini hanya butuh target damage, jadi ketiga
+    // method kontrak dipenuhi minimal tanpa perilaku.
+    private Monster target() {
+        return new Monster("Cible", 10_000, 1) {
+            @Override public int attack() { return 0; }
+            @Override public int specialAbility() { return 0; }
+            @Override public boolean chooseAction() { return false; }
+        };
+    }
 
     @Test void initialStatsAndGrowthForEveryClass() {
         Character[] characters = {new Warrior("Max"), new Mage("Max"), new Archer("Max")};

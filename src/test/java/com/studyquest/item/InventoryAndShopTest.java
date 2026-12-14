@@ -405,6 +405,9 @@ public class InventoryAndShopTest {
         shop.buy(shop.findById("XP_BOOST"), mage);
 
         com.studyquest.battle.Monster dummy = new com.studyquest.battle.Monster("Dummy", 100, 5) {
+            @Override public int attack() { return 0; }
+            @Override public int specialAbility() { return 0; }
+            @Override public boolean chooseAction() { return false; }
         };
         mage.useSkill(0, dummy); // Fireball: -15 MP (60 -> 45)
         assertEquals(45, mage.getMp());

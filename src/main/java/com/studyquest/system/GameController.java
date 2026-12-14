@@ -2,18 +2,36 @@ package com.studyquest.system;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
+import com.studyquest.battle.BattleAction;
+import com.studyquest.battle.BattleEngine;
+import com.studyquest.battle.BattleState;
+import com.studyquest.battle.Monster;
+import com.studyquest.battle.MonsterFactory;
+import com.studyquest.battle.MonsterType;
 import com.studyquest.character.Archer;
 import com.studyquest.character.AuthService;
 import com.studyquest.character.Character;
 import com.studyquest.character.Mage;
 import com.studyquest.character.Warrior;
+import com.studyquest.item.Inventory;
+import com.studyquest.item.InventoryFullException;
+import com.studyquest.item.Item;
+import com.studyquest.quest.Reward;
 
 /** Facade sesi dan akun; method modul lain ditambahkan oleh pemiliknya. */
 public final class GameController {
     private final DataRepository repository;
     private final AuthService auth;
     private GameState state;
+    private BattleEngine activeBattle;
+    private int activeQuestId = -1;
+    private final Map<Integer, Reward> pendingBossRewards = new HashMap<>();
+    private final Set<Integer> claimedBossRewards = new HashSet<>();
 
     public GameController(DataRepository repository) {
         this.repository = Objects.requireNonNull(repository);
@@ -75,5 +93,126 @@ public final class GameController {
             throw new UncheckedIOException("Gagal menyimpan. Kamu belum keluar.", exception);
         }
         state = null;
+    }
+
+    /**
+     * Memulai battle boss untuk quest tertentu (TRD §7.1).
+     *
+     * <p>Modul 2 belum menyediakan BossQuest/QuestManager di branch ini, jadi questId
+     * sementara memetakan jenis bos dan progres pelemahan 0. Ganti pemetaan ini dengan
+     * {@code BossQuest.getBossType()} dan {@code getSubTaskProgress()} setelah integrasi S06.</p>
+     *
+     * @param questId id quest boss nonnegatif
+     * @return mesin battle yang sedang berjalan
+     */
+    public BattleEngine startBossBattle(int questId) {
+        Character character = requireActiveCharacter();
+        if (questId < 0) {
+            throw new IllegalArgumentException("Quest boss tidak valid.");
+        }
+        if (activeBattle != null && !activeBattle.getState().isFinished()) {
+            throw new IllegalStateException("Selesaikan battle yang sedang berjalan terlebih dahulu.");
+        }
+        MonsterType type = MonsterType.values()[Math.floorMod(questId, MonsterType.values().length)];
+        Monster monster = MonsterFactory.createWeakened(type, character.getLevel(), 0.0);
+        BattleEngine battle = new BattleEngine();
+        battle.start(character, monster);
+        this.activeBattle = battle;
+        this.activeQuestId = questId;
+        return battle;
+    }
+
+    /**
+     * Meneruskan aksi pemain ke battle yang sedang berjalan.
+     *
+     * @param action aksi Attack, Skill, Use Item, atau Defend
+     * @param param indeks skill atau item
+     */
+    public void battleAction(BattleAction action, int param) {
+        if (activeBattle == null) {
+            throw new IllegalStateException("Tidak ada battle aktif.");
+        }
+        activeBattle.playerAction(action, param);
+        finishBattleIfNeeded();
+    }
+
+    /** Menyerah pada battle yang sedang berjalan dan menyimpan HP karakter yang menjadi 1. */
+    public void surrenderBattle() {
+        if (activeBattle == null) {
+            throw new IllegalStateException("Tidak ada battle aktif.");
+        }
+        activeBattle.surrender();
+        finishBattleIfNeeded();
+    }
+
+    /**
+     * Menyerah hanya bila masih ada battle yang belum selesai. Dipakai penangan tutup jendela:
+     * menutup aplikasi di tengah battle sama dengan menyerah (O-BOSS di PRD §8).
+     */
+    public void surrenderBattleIfActive() {
+        if (activeBattle != null && !activeBattle.getState().isFinished()) {
+            surrenderBattle();
+        }
+    }
+
+    /**
+     * Mengklaim reward monster satu kali. Jika tas penuh, seluruh reward ditahan dan exception
+     * dilempar sebelum state berubah (O-CLAIM).
+     *
+     * @param questId id quest boss yang menang
+     * @return reward yang diberikan
+     */
+    public Reward claimBossReward(int questId) {
+        Character character = requireActiveCharacter();
+        if (claimedBossRewards.contains(questId)) {
+            throw new IllegalStateException("Reward boss sudah diklaim.");
+        }
+        Reward reward = pendingBossRewards.get(questId);
+        if (reward == null) {
+            throw new IllegalStateException("Tidak ada reward boss yang menunggu diklaim.");
+        }
+        Inventory inventory = character.getInventory();
+        Item bonusItem = reward.getBonusItem();
+        if (bonusItem != null && inventory.isFull()) {
+            throw new InventoryFullException(inventory.getCapacity());
+        }
+        character.gainXP(reward.getXp());
+        inventory.addGold(reward.getGold());
+        if (bonusItem != null) {
+            inventory.addItem(bonusItem);
+        }
+        pendingBossRewards.remove(questId);
+        claimedBossRewards.add(questId);
+        saveAfterBattle();
+        return reward;
+    }
+
+    private Character requireActiveCharacter() {
+        if (state == null) {
+            throw new IllegalStateException("Masuk ke akun terlebih dahulu.");
+        }
+        Character character = state.getUser().getCharacter();
+        if (character == null) {
+            throw new IllegalStateException("Buat karakter terlebih dahulu.");
+        }
+        return character;
+    }
+
+    private void finishBattleIfNeeded() {
+        if (!activeBattle.getState().isFinished()) {
+            return;
+        }
+        if (activeBattle.getState() == BattleState.WON && !claimedBossRewards.contains(activeQuestId)) {
+            pendingBossRewards.put(activeQuestId, activeBattle.getResult().getReward());
+        }
+        saveAfterBattle();
+    }
+
+    private void saveAfterBattle() {
+        try {
+            saveNow();
+        } catch (IOException exception) {
+            throw new UncheckedIOException("Gagal menyimpan hasil battle.", exception);
+        }
     }
 }
