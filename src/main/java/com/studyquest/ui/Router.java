@@ -26,6 +26,7 @@ public final class Router {
         hub = new HubView(controller, this, stage);
         panels.put("S04", hub);
         panels.put("PROFILE", new ProfilePanel(controller, this));
+        panels.put("S10", new BattlePanel(controller, this));
     }
 
     public void registerPanel(String screenId, Panel panel) {
