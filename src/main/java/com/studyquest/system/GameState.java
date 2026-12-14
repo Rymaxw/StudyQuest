@@ -3,18 +3,49 @@ package com.studyquest.system;
 import java.io.Serializable;
 import java.util.Objects;
 import com.studyquest.character.User;
+import com.studyquest.item.Shop;
 
-/** Agregat awal Modul 1; quest/shop/tracker/stats ditambahkan pemilik Modul 5 saat integrasi. */
+/** Data satu akun. Tracker dan tampilan membaca objek statistik yang sama. */
 public final class GameState implements Serializable {
     private static final long serialVersionUID = 1L;
     private final User user;
+    private Shop shop;
+    private StudyStats stats;
+    private AchievementTracker tracker;
     private transient boolean recoveredFromBackup;
 
-    public GameState(User user) { this.user = Objects.requireNonNull(user); }
+    public GameState(User user) {
+        this.user = Objects.requireNonNull(user);
+        initializeProgress();
+    }
+
+    private void initializeProgress() {
+        shop = new Shop();
+        stats = new StudyStats();
+        tracker = new AchievementTracker(stats);
+    }
+
     public User getUser() { return user; }
+    public Shop getShop() { return shop; }
+    public StudyStats getStats() { return stats; }
+    public AchievementTracker getTracker() { return tracker; }
     public boolean isRecoveredFromBackup() { return recoveredFromBackup; }
     void markRecoveredFromBackup() { recoveredFromBackup = true; }
 
-    /** Belum ada listener/katalog pada agregat Modul 1; memvalidasi akar hasil deserialisasi. */
-    public void rewire() { Objects.requireNonNull(user, "Akun tidak ada dalam data simpan."); }
+    /**
+     * Pulihkan katalog transient setelah muat. Aman dipanggil oleh repository dan saat login.
+     * Setelah QuestManager tersedia, daftarkan tracker tepat sekali di sini.
+     */
+    public void rewire() {
+        Objects.requireNonNull(user, "Akun tidak ada dalam data simpan.");
+        if (shop == null && stats == null && tracker == null) {
+            // Format awal Modul 1 hanya menyimpan user, karakter, dan inventory.
+            initializeProgress();
+            return;
+        }
+        if (shop == null || stats == null || tracker == null || tracker.getStats() != stats) {
+            throw new IllegalStateException("Data progres belajar tidak lengkap atau tidak konsisten.");
+        }
+        shop.loadDefaultCatalog();
+    }
 }
