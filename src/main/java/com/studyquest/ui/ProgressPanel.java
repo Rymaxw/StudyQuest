@@ -21,8 +21,6 @@ abstract class ProgressPanel implements Panel {
     ProgressPanel(GameController controller, Router router, String title, String id) {
         this.controller = Objects.requireNonNull(controller);
         view.getStyleClass().add("study-progress");
-        view.getStylesheets().add(Objects.requireNonNull(
-                getClass().getResource("/styles/study-progress.css")).toExternalForm());
         sheet.getStyleClass().add("paper");
 
         var back = UiSupport.button("Kembali ke markas", id + "-back", router::backToHub);

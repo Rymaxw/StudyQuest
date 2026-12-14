@@ -30,14 +30,40 @@ public final class StudyStats implements Serializable {
         if (xp < 0) {
             throw new IllegalArgumentException("XP quest tidak boleh negatif.");
         }
-        int newTotal = Math.addExact(totalXpEarned, xp);
         int newCompleted = Math.incrementExact(totalCompleted);
-        dailyHistory.merge(date, xp, Integer::sum);
-        totalXpEarned = newTotal;
+        recordXp(date, xp);
         totalCompleted = newCompleted;
         if (onTime) {
             currentStreak++;
             longestStreak = Math.max(longestStreak, currentStreak);
+        }
+    }
+
+    private void recordXp(LocalDate date, int xp) {
+        int newTotal = Math.addExact(totalXpEarned, xp);
+        dailyHistory.merge(date, xp, Math::addExact);
+        totalXpEarned = newTotal;
+    }
+
+    /** Catat XP bonus bersama simpanannya, tanpa mengubah statistik penyelesaian quest. */
+    void recordBonusXp(int xp, LocalDate date, Runnable save) {
+        if (xp <= 0) {
+            save.run();
+            return;
+        }
+        int previousTotal = totalXpEarned;
+        Integer previousDaily = dailyHistory.get(date);
+        recordXp(Objects.requireNonNull(date), xp);
+        try {
+            save.run();
+        } catch (RuntimeException exception) {
+            totalXpEarned = previousTotal;
+            if (previousDaily == null) {
+                dailyHistory.remove(date);
+            } else {
+                dailyHistory.put(date, previousDaily);
+            }
+            throw exception;
         }
     }
 

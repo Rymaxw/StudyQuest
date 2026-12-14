@@ -1,29 +1,106 @@
 /* Kertas hangat untuk baca panjang; kayu untuk ruangan; teal untuk aksi dan fokus. */
 .root {
+    -theme-ink: #30251c;
+    -theme-teal: #245a50;
+    -theme-paper: #fff8e8;
+    -theme-wood: #6c5037;
+    -theme-focus: #a04b17;
+    -theme-border: #d9c4a0;
     -fx-font-family: "System";
     -fx-font-size: 15px;
     -fx-background-color: #eee2cb;
-    -fx-text-fill: #30251c;
+    -fx-text-fill: -theme-ink;
 }
-.label { -fx-text-fill: #30251c; }
+.label { -fx-text-fill: -theme-ink; }
 .title { -fx-font-family: "Georgia"; -fx-font-size: 28px; -fx-font-weight: bold; }
-.paper { -fx-background-color: #fff8e8; -fx-padding: 28; -fx-border-color: #6c5037; -fx-border-width: 2; }
+.paper { -fx-background-color: -theme-paper; -fx-padding: 28; -fx-border-color: -theme-wood; -fx-border-width: 2; }
 .hub { -fx-padding: 16 40; }
 .button, .radio-button { -fx-cursor: hand; -fx-min-height: 44; }
 .button {
-    -fx-background-color: #245a50; -fx-text-fill: #ffffff; -fx-padding: 10 18;
-    -fx-background-radius: 3; -fx-border-radius: 3; -fx-border-color: #245a50; -fx-border-width: 2;
+    -fx-background-color: -theme-teal; -fx-text-fill: #ffffff; -fx-padding: 10 18;
+    -fx-background-radius: 3; -fx-border-radius: 3; -fx-border-color: -theme-teal; -fx-border-width: 2;
 }
 .button:hover { -fx-background-color: #173e37; -fx-underline: true; }
 .button:pressed { -fx-background-color: #102f29; -fx-translate-y: 1; }
-.button:focused, .radio-button:focused { -fx-border-color: #a04b17; -fx-border-width: 3; -fx-border-insets: -4; }
+.button:focused, .radio-button:focused { -fx-border-color: -theme-focus; -fx-border-width: 3; -fx-border-insets: -4; }
 .button:disabled { -fx-cursor: default; -fx-opacity: 0.6; }
-.text-field { -fx-background-color: #ffffff; -fx-text-fill: #30251c; -fx-border-color: #6c5037; -fx-min-height: 44; }
-.text-field:focused { -fx-border-color: #245a50; -fx-border-width: 3; }
-.room { -fx-background-color: #c9a575; -fx-border-color: #6c5037; -fx-border-width: 8; }
-.room:focused { -fx-border-color: #245a50; }
-.room-object { -fx-background-color: #fff8e8; -fx-text-fill: #30251c; -fx-border-color: #6c5037; }
+.text-field { -fx-background-color: #ffffff; -fx-text-fill: -theme-ink; -fx-border-color: -theme-wood; -fx-min-height: 44; }
+.text-field:focused { -fx-border-color: -theme-teal; -fx-border-width: 3; }
+.room { -fx-background-color: #c9a575; -fx-border-color: -theme-wood; -fx-border-width: 8; }
+.room:focused { -fx-border-color: -theme-teal; }
+.room-object { -fx-background-color: -theme-paper; -fx-text-fill: -theme-ink; -fx-border-color: -theme-wood; }
 .room-object:hover { -fx-background-color: #eee2cb; }
-.room-object:pressed { -fx-background-color: #d9c4a0; }
-.room-object:focused { -fx-border-color: #245a50; -fx-border-width: 3; }
-.player { -fx-background-color: #245a50; -fx-text-fill: #ffffff; -fx-alignment: center; -fx-font-weight: bold; }
+.room-object:pressed { -fx-background-color: -theme-border; }
+.room-object:focused { -fx-border-color: -theme-teal; -fx-border-width: 3; }
+.player { -fx-background-color: -theme-teal; -fx-text-fill: #ffffff; -fx-alignment: center; -fx-font-weight: bold; }
+
+/* S11 dan S12 mengikuti kertas dan warna aksi tema markas. */
+.study-progress {
+    -fx-padding: 24 44;
+    -locked-ink: #53514d;
+}
+.study-progress .panel-heading {
+    -fx-alignment: center-left;
+    -fx-padding: 0 0 16 0;
+    -fx-border-width: 0 0 1 0;
+    -fx-border-color: -theme-wood;
+}
+.study-progress .summary, .study-progress .week-total {
+    -fx-text-fill: -theme-teal;
+    -fx-font-weight: bold;
+}
+.study-progress .scroll-pane, .study-progress .scroll-pane > .viewport {
+    -fx-background-color: -theme-paper;
+    -fx-padding: 0;
+}
+.study-progress .scroll-pane:focused {
+    -fx-border-color: -theme-focus;
+    -fx-border-insets: -4;
+}
+.study-progress .badge, .study-progress .metric {
+    -fx-padding: 15 18;
+    -fx-background-color: #f3ead8;
+    -fx-border-color: -theme-border;
+    -fx-border-width: 1;
+    -fx-background-radius: 4;
+    -fx-border-radius: 4;
+}
+.study-progress .badge { -fx-padding: 23 18; }
+.study-progress .badge, .study-progress .badge-progress { -fx-alignment: center-left; }
+.study-progress .badge-title {
+    -fx-font-family: "Georgia";
+    -fx-font-weight: bold;
+    -fx-font-size: 19px;
+}
+.study-progress .badge-status, .study-progress .badge-count,
+.study-progress .metric-title {
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+}
+.study-progress .badge-status, .study-progress .metric-value { -fx-text-fill: -theme-teal; }
+.study-progress .badge SVGPath { -fx-fill: -theme-teal; }
+.study-progress .badge .progress-bar > .track, .study-progress .badge .progress-bar > .bar {
+    -fx-background-radius: 2;
+    -fx-background-insets: 0;
+    -fx-padding: 4 0;
+}
+.study-progress .badge .progress-bar > .track { -fx-background-color: #d6d1c8; }
+.study-progress .badge .progress-bar > .bar { -fx-background-color: -theme-teal; }
+.study-progress .locked {
+    -fx-background-color: #f0efeb;
+    -fx-border-color: #cfccc3;
+}
+.study-progress .locked .label { -fx-text-fill: -locked-ink; }
+.study-progress .locked SVGPath { -fx-fill: -locked-ink; }
+.study-progress .locked .progress-bar > .bar { -fx-background-color: -locked-ink; }
+.study-progress .metric-value { -fx-font-size: 28px; -fx-font-weight: bold; }
+.study-progress .metric-detail { -fx-text-fill: -theme-wood; -fx-font-size: 14px; }
+.study-progress .chart { -fx-padding: 0; }
+.study-progress .chart-plot-background { -fx-background-color: -theme-paper; }
+.study-progress .chart-bar {
+    -fx-background-color: -theme-teal;
+    -fx-background-insets: 0;
+    -fx-background-radius: 3 3 0 0;
+}
+.study-progress .chart-horizontal-grid-lines { -fx-stroke: -theme-border; }
+.study-progress .axis { -fx-tick-label-fill: -theme-ink; -fx-tick-label-font-size: 14px; }
