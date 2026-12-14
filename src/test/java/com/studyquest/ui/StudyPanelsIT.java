@@ -54,8 +54,6 @@ class StudyPanelsIT {
             stage.setScene(scene);
             var router = new Router(controller, stage, root);
             // Pendaftaran di Router produksi milik Modul 1.
-            router.registerPanel("S11", new AchievementPanel(controller, router));
-            router.registerPanel("S12", new StatsPanel(controller, router));
             router.backToHub();
 
             click(root, "object-S12");

@@ -36,9 +36,9 @@ public final class StatsPanel extends ProgressPanel {
         metrics.add(tile("Quest selesai", completed, failed), 0, 0);
         metrics.add(tile("Persentase selesai", rate, label("Dari quest selesai dan gagal", "metric-detail")), 1, 0);
         metrics.add(tile("Streak saat ini", streak, record), 2, 0);
-        metrics.add(tile("Total XP quest", xp, today), 3, 0);
+        metrics.add(tile("Total XP diperoleh", xp, today), 3, 0);
 
-        var title = label("XP quest selama 7 hari terakhir", "badge-title");
+        var title = label("XP dari quest dan klaim boss selama 7 hari terakhir", "badge-title");
         title.setMaxWidth(Double.MAX_VALUE);
         HBox.setHgrow(title, Priority.ALWAYS);
         chart.setId("weekly-xp");
@@ -95,7 +95,7 @@ public final class StatsPanel extends ProgressPanel {
         int last = series.getData().getLast().getYValue().intValue();
         today.setText("Hari ini " + quantity.format(last) + " XP");
         weekTotal.setText(total == 0 ? "Belum ada XP dalam 7 hari ini" : "Total " + quantity.format(total) + " XP");
-        chart.setAccessibleText("XP quest per hari, " + weekTotal.getText());
+        chart.setAccessibleText("XP dari quest dan klaim boss per hari, " + weekTotal.getText());
         double tick = Math.max(1, Math.ceil(max / 5.0));
         xpAxis.setTickUnit(tick);
         xpAxis.setUpperBound(tick * 5);

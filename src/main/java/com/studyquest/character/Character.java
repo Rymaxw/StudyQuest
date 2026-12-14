@@ -53,6 +53,30 @@ public abstract class Character implements Serializable {
         return leveledUp;
     }
 
+    /** Berikan XP dan pulihkan semua stat yang terpengaruh jika penyimpanan gagal. */
+    public final void gainXP(int amount, Runnable save) {
+        int previousLevel = level;
+        int previousXp = xp;
+        int previousMaxHp = maxHp;
+        int previousHp = hp;
+        int previousMp = mp;
+        int previousAttack = attack;
+        int previousIntelligence = intelligence;
+        try {
+            gainXP(amount);
+            save.run();
+        } catch (RuntimeException exception) {
+            level = previousLevel;
+            xp = previousXp;
+            maxHp = previousMaxHp;
+            hp = previousHp;
+            mp = previousMp;
+            attack = previousAttack;
+            intelligence = previousIntelligence;
+            throw exception;
+        }
+    }
+
     /** Penalti hanya mengurangi XP level berjalan; tidak menurunkan level. */
     public final void loseXP(int amount) {
         requireNonNegative(amount);

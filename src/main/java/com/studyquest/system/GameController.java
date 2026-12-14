@@ -2,6 +2,7 @@ package com.studyquest.system;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -195,17 +196,26 @@ public final class GameController {
         }
         Inventory inventory = character.getInventory();
         Item bonusItem = reward.getBonusItem();
-        if (bonusItem != null && inventory.isFull()) {
+        if (inventory.isFull()) {
             throw new InventoryFullException(inventory.getCapacity());
         }
-        character.gainXP(reward.getXp());
-        inventory.addGold(reward.getGold());
+        Math.addExact(inventory.getGold(), reward.getGold());
         if (bonusItem != null) {
             inventory.addItem(bonusItem);
         }
+        inventory.addGold(reward.getGold());
+        try {
+            character.gainXP(reward.getXp(), () ->
+                    state.getStats().recordBonusXp(reward.getXp(), LocalDate.now(), this::saveAfterBattle));
+        } catch (RuntimeException exception) {
+            inventory.spendGold(reward.getGold());
+            if (bonusItem != null) {
+                inventory.removeItem(bonusItem);
+            }
+            throw exception;
+        }
         pendingBossRewards.remove(questId);
         claimedBossRewards.add(questId);
-        saveAfterBattle();
         return reward;
     }
 

@@ -18,9 +18,12 @@ class StudyStatsTest {
         assertEquals(3, stats.getCurrentStreak());
         assertEquals(3, stats.getLongestStreak());
 
-        stats.recordOverdue();
-        stats.recordOverdue();
+        var tracker = new AchievementTracker(stats);
+        var overdue = new GameEvent(EventType.QUEST_OVERDUE, 0, DAY.plusDays(5), false);
+        tracker.onEvent(overdue);
+        tracker.onEvent(overdue);
         assertEquals(0, stats.getCurrentStreak());
+        assertEquals(3, stats.getLongestStreak());
         stats.recordCompleted(DAY.plusDays(5), 20, true);
         stats.recordCompleted(DAY.plusDays(5), 5, false);
         stats.recordFailed();
@@ -48,7 +51,8 @@ class StudyStatsTest {
     @Test
     void weekSpansYearBoundaryAndAggregatesDaysWithoutDroppingHistory() {
         stats.recordCompleted(DAY.minusDays(7), 90, true);
-        stats.recordCompleted(DAY.minusDays(6), 5, true);
+        stats.recordCompleted(DAY.minusDays(6), 2, true);
+        stats.recordBonusXp(3, DAY.minusDays(6), () -> {});
         stats.recordCompleted(DAY, 25, true);
         stats.recordCompleted(DAY, 10, false);
         stats.recordCompleted(DAY.plusDays(1), 1, true);
@@ -57,6 +61,7 @@ class StudyStatsTest {
         assertEquals(List.of(5, 0, 0, 0, 0, 0, 35), List.copyOf(summary.values()));
         assertEquals(90, stats.getWeeklySummary(DAY.minusDays(1)).get(DAY.minusDays(7)));
         assertEquals(131, stats.getTotalXpEarned());
+        assertEquals(5, stats.getTotalCompleted());
         assertThrows(UnsupportedOperationException.class, () -> summary.put(DAY, 0));
     }
 

@@ -33,6 +33,7 @@ class StudyProgressTest {
         state.rewire();
         state.rewire();
 
+        assertTrue(catalogSize > 0);
         assertNotNull(state.getShop().findById("POT_HP"));
         assertEquals(catalogSize, state.getShop().getCatalog().size());
         assertSame(reopened.getStats(), state.getTracker().getStats());
@@ -68,6 +69,15 @@ class StudyProgressTest {
         controller.login("first", "sample");
         assertEquals(1, controller.getStats().getTotalCompleted());
         assertTrue(controller.getAchievements().getFirst().isUnlocked());
+        controller.logout();
+        controller.login("second", "sample");
+        var second = controller.getState();
+        second.rewire();
+        second.rewire();
+        assertFalse(second.getShop().getCatalog().isEmpty());
+        assertSame(second.getStats(), second.getTracker().getStats());
+        assertEquals(0, second.getStats().getTotalXpEarned());
+        assertTrue(second.getTracker().getUnlocked().isEmpty());
     }
 
     @Test
@@ -75,12 +85,18 @@ class StudyProgressTest {
         var repository = new FileDataRepository(directory);
         var state = new GameState(new User("student", "fixture"));
         state.getTracker().onEvent(DONE);
-        repository.save(state);
-        state.getTracker().onEvent(DONE);
-        repository.save(state);
         var active = directory.resolve("student.dat");
         var backup = directory.resolve("student.dat.bak");
-        byte[] previous = Files.readAllBytes(backup);
+        var temporary = directory.resolve("student.dat.tmp");
+        repository.save(state);
+        byte[] previous = Files.readAllBytes(active);
+        assertFalse(Files.exists(temporary));
+        assertFalse(Files.exists(backup));
+
+        state.getTracker().onEvent(DONE);
+        repository.save(state);
+        assertFalse(Files.exists(temporary));
+        assertArrayEquals(previous, Files.readAllBytes(backup));
         Files.writeString(active, "rusak");
 
         GameState recovered = repository.load("student");
@@ -91,8 +107,41 @@ class StudyProgressTest {
         recovered.getTracker().onEvent(DONE);
         repository.save(recovered);
         assertArrayEquals(previous, Files.readAllBytes(backup));
-        assertEquals(2, repository.load("student").getStats().getTotalCompleted());
-        assertFalse(repository.load("student").isRecoveredFromBackup());
+        assertFalse(Files.exists(temporary));
+        GameState reloaded = repository.load("student");
+        assertEquals(2, reloaded.getStats().getTotalCompleted());
+        assertFalse(reloaded.isRecoveredFromBackup());
+
+        byte[] corruptActive = {1, 2, 3};
+        byte[] corruptBackup = {4, 5, 6};
+        Files.write(active, corruptActive);
+        Files.write(backup, corruptBackup);
+        assertThrows(IOException.class, () -> repository.load("student"));
+        assertArrayEquals(corruptActive, Files.readAllBytes(active));
+        assertArrayEquals(corruptBackup, Files.readAllBytes(backup));
+        assertFalse(Files.exists(temporary));
+    }
+
+    @Test
+    void legacySaveInitializesShopStatsAndEightAchievements() throws Exception {
+        var repository = new FileDataRepository(directory);
+        var legacy = new GameState(new User("legacy", "fixture"));
+        // Modul 1 saves only the user. Missing fields deserialize as null.
+        for (String fieldName : new String[] {"shop", "stats", "tracker"}) {
+            var field = GameState.class.getDeclaredField(fieldName);
+            field.setAccessible(true);
+            field.set(legacy, null);
+        }
+        repository.save(legacy);
+
+        GameState reloaded = repository.load("legacy");
+        reloaded.rewire();
+        assertFalse(reloaded.getShop().getCatalog().isEmpty());
+        assertSame(reloaded.getStats(), reloaded.getTracker().getStats());
+        assertEquals(8, reloaded.getTracker().getLocked().size());
+        assertEquals(0, reloaded.getStats().getTotalXpEarned());
+        reloaded.getTracker().onEvent(DONE);
+        assertEquals(25, reloaded.getStats().getTotalXpEarned());
     }
 
     @Test
