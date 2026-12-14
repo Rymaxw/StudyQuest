@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -40,6 +41,23 @@ public final class GameController {
 
     /** Sesi aktif atau null sebelum login; UI hanya membaca lewat getter. */
     public GameState getState() {
+        return state;
+    }
+
+    /** Daftar lengkap pencapaian akun aktif, termasuk yang masih terkunci di S11. */
+    public List<Achievement> getAchievements() {
+        return requireSession().getTracker().getAchievements();
+    }
+
+    /** Statistik akun aktif untuk ringkasan markas dan grafik belajar S12. */
+    public StudyStats getStats() {
+        return requireSession().getStats();
+    }
+
+    private GameState requireSession() {
+        if (state == null) {
+            throw new IllegalStateException("Masuk ke akun terlebih dahulu.");
+        }
         return state;
     }
 
