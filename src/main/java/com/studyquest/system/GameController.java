@@ -146,6 +146,16 @@ public final class GameController {
     }
 
     /**
+     * Menyerah hanya bila masih ada battle yang belum selesai. Dipakai penangan tutup jendela:
+     * menutup aplikasi di tengah battle sama dengan menyerah (O-BOSS di PRD §8).
+     */
+    public void surrenderBattleIfActive() {
+        if (activeBattle != null && !activeBattle.getState().isFinished()) {
+            surrenderBattle();
+        }
+    }
+
+    /**
      * Mengklaim reward monster satu kali. Jika tas penuh, seluruh reward ditahan dan exception
      * dilempar sebelum state berubah (O-CLAIM).
      *
