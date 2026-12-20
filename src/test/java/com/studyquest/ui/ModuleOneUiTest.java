@@ -84,7 +84,15 @@ class ModuleOneUiTest {
         assertEquals("S05",fx(router::getCurrentScreen));
         click(root,"quest-back");
         assertEquals("S04",fx(router::getCurrentScreen));
-        dismissInformationAfterClick(root,"object-S08");
+        click(root,"object-S08");
+        assertEquals("S08",fx(router::getCurrentScreen));
+        click(root,"inventory-back");
+        assertEquals("S04",fx(router::getCurrentScreen));
+        click(root,"object-S09");
+        assertEquals("S09",fx(router::getCurrentScreen));
+        click(root,"shop-back");
+        assertEquals("S04",fx(router::getCurrentScreen));
+        dismissInformationAfterAction(() -> router.show("S99"));
         assertEquals("S04",fx(router::getCurrentScreen));
         fx(()->{root.applyCss();root.layout(); return null;});
         assertTrue(fx(()->root.lookup("#hub-room").getBoundsInParent().getMaxX()<=1280));
@@ -242,7 +250,10 @@ class ModuleOneUiTest {
         fx(()->{((Button)root.lookup("#"+id)).fire();return null;});
     }
     private static void dismissInformationAfterClick(StackPane root,String id)throws Exception {
-        FutureTask<Void> action=new FutureTask<>(()->{((Button)root.lookup("#"+id)).fire();return null;});
+        dismissInformationAfterAction(() -> ((Button)root.lookup("#"+id)).fire());
+    }
+    private static void dismissInformationAfterAction(Runnable trigger)throws Exception {
+        FutureTask<Void> action=new FutureTask<>(()->{trigger.run();return null;});
         Platform.runLater(action);
         await(()->Window.getWindows().stream().anyMatch(w->w.isShowing()
                 && w.getScene()!=null && w.getScene().getRoot() instanceof javafx.scene.control.DialogPane));
