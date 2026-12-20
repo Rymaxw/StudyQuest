@@ -26,6 +26,7 @@ public class BossQuest extends Quest {
     private boolean academicDone;
     private boolean bossDefeated;
     private boolean battleRewardClaimed;
+    private Reward pendingBattleReward;
     private boolean overduePenaltyApplied;
     private boolean failedPenaltyApplied;
 
@@ -44,6 +45,7 @@ public class BossQuest extends Quest {
         this.academicDone = false;
         this.bossDefeated = false;
         this.battleRewardClaimed = false;
+        this.pendingBattleReward = null;
         this.overduePenaltyApplied = false;
         this.failedPenaltyApplied = false;
     }
@@ -126,16 +128,25 @@ public class BossQuest extends Quest {
      * Hanya diizinkan jika seluruh sub-tugas sudah dicentang (O-CLAIM).
      */
     public void markAcademicCompleted() {
-        if (status == QuestStatus.FAILED) {
-            throw new IllegalStateException("Quest yang sudah gagal tidak dapat diselesaikan.");
-        }
-        if (academicDone) {
-            throw new IllegalStateException("Tugas akademik Boss quest sudah diselesaikan.");
-        }
-        if (!areAllSubTasksDone()) {
-            throw new IllegalStateException("Semua sub-tugas harus dicentang sebelum menyelesaikan tugas akademik.");
-        }
-        this.academicDone = true;
+        markAcademicCompleted(LocalDate.now());
+    }
+
+    /**
+     * Varian deterministik {@link #markAcademicCompleted()} dengan tanggal penyelesaian.
+     * Menyatukan pembaruan status COMPLETED, completedAt, dan academicDone tanpa menyentuh status battle.
+     */
+    public void markAcademicCompleted(LocalDate today) {
+        Objects.requireNonNull(today, "Tanggal penyelesaian wajib diisi.");
+        validateBeforeComplete(today);
+        applyAcademicCompletedState(today);
+    }
+
+    /**
+     * True jika flag academicDone bertentangan dengan status quest (riwayat simpanan lama).
+     */
+    public boolean isAcademicStateInconsistent() {
+        return (academicDone && status != QuestStatus.COMPLETED)
+                || (!academicDone && status == QuestStatus.COMPLETED);
     }
 
     /**
@@ -144,6 +155,52 @@ public class BossQuest extends Quest {
      */
     public void markBossDefeated() {
         this.bossDefeated = true;
+    }
+
+    /**
+     * Menandai monster pada Boss Quest dikalahkan beserta payload reward battle yang tertunda.
+     *
+     * @param pendingReward reward nyata hasil kemenangan battle untuk diklaim tepat sekali
+     */
+    public void markBossDefeated(Reward pendingReward) {
+        Objects.requireNonNull(pendingReward, "Reward battle tertunda wajib diisi.");
+        if (battleRewardClaimed) {
+            throw new IllegalStateException("Reward battle boss sudah diklaim.");
+        }
+        this.bossDefeated = true;
+        this.pendingBattleReward = pendingReward;
+    }
+
+    /**
+     * Mengembalikan payload reward battle yang sedang menunggu diklaim, atau null jika tidak ada.
+     */
+    public Reward getPendingBattleReward() {
+        return pendingBattleReward;
+    }
+
+    /**
+     * True jika boss sudah dikalahkan, reward belum diklaim, dan payload reward tertunda tersedia.
+     */
+    public boolean hasPendingBattleReward() {
+        return bossDefeated && !battleRewardClaimed && pendingBattleReward != null;
+    }
+
+    /**
+     * True jika boss tercatat kalah dan flag klaim masih false, tetapi payload reward tidak ada
+     * (riwayat simpanan lama yang ambigu; tidak boleh dibayar otomatis).
+     */
+    public boolean isBattleRewardAmbiguous() {
+        return bossDefeated && !battleRewardClaimed && pendingBattleReward == null;
+    }
+
+    /**
+     * True jika kombinasi flag battle dan payload reward tidak konsisten.
+     */
+    public boolean isBattleStateInconsistent() {
+        if (!bossDefeated && (battleRewardClaimed || pendingBattleReward != null)) {
+            return true;
+        }
+        return bossDefeated && battleRewardClaimed && pendingBattleReward != null;
     }
 
     /**
@@ -163,6 +220,16 @@ public class BossQuest extends Quest {
             throw new IllegalStateException("Reward battle boss sudah diklaim.");
         }
         this.battleRewardClaimed = true;
+        this.pendingBattleReward = null;
+    }
+
+    /**
+     * Memulihkan state klaim reward battle apabila penyimpanan disk gagal pada transaksi klaim.
+     */
+    public void restorePendingBattleReward(Reward pendingReward) {
+        Objects.requireNonNull(pendingReward, "Reward battle tertunda wajib diisi.");
+        this.battleRewardClaimed = false;
+        this.pendingBattleReward = pendingReward;
     }
 
     public MonsterType getBossType() {
@@ -220,6 +287,10 @@ public class BossQuest extends Quest {
 
     @Override
     protected void markCompletedState(LocalDate today) {
+        applyAcademicCompletedState(today);
+    }
+
+    private void applyAcademicCompletedState(LocalDate today) {
         super.markCompletedState(today);
         this.academicDone = true;
     }

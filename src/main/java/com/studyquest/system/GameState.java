@@ -1,5 +1,11 @@
 package com.studyquest.system;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.ObjectInputFilter;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
 import java.io.Serializable;
 import java.util.Objects;
 import com.studyquest.character.User;
@@ -55,5 +61,30 @@ public final class GameState implements Serializable {
         }
         shop.loadDefaultCatalog();
         questManager.addListener(tracker);
+    }
+
+    /**
+     * Membuat salinan mendalam kandidat state akun yang sudah di-rewire satu kali
+     * agar perubahan hanya dipublikasikan ke sesi setelah penyimpanan berhasil.
+     */
+    GameState deepCopy() {
+        try {
+            ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+            try (ObjectOutputStream output = new ObjectOutputStream(buffer)) {
+                output.writeObject(this);
+            }
+            try (ObjectInputStream input = new ObjectInputStream(new ByteArrayInputStream(buffer.toByteArray()))) {
+                input.setObjectInputFilter(ObjectInputFilter.Config.createFilter(
+                        "maxdepth=64;maxrefs=100000;maxbytes=10485760;com.studyquest.**;java.base/*;!*"));
+                GameState copy = (GameState) input.readObject();
+                copy.rewire();
+                if (this.recoveredFromBackup) {
+                    copy.markRecoveredFromBackup();
+                }
+                return copy;
+            }
+        } catch (IOException | ClassNotFoundException exception) {
+            throw new IllegalStateException("Gagal menyiapkan salinan data akun.", exception);
+        }
     }
 }

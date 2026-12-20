@@ -279,6 +279,47 @@ class BossQuestAndManagerTest {
         assertEquals(2, reopened.getStats().getCurrentStreak());
     }
 
+    @Test
+    void markAcademicCompletedUnifiesStatusCompletedAtAndPreventsLaterFailure() {
+        Character hero = new Warrior("Nabil");
+        hero.gainXP(20);
+        LocalDate deadline = BASE_DATE.plusDays(2);
+        BossQuest boss = new BossQuest(0, "Tubes Unified", "Cek transisi", deadline,
+                Difficulty.MEDIUM, MonsterType.SLIME, List.of("Sub 1", "Sub 2"), BASE_DATE);
+        QuestManager manager = new QuestManager();
+        manager.addQuest(boss);
+
+        // Belum semua sub-tugas dicentang -> ditolak
+        boss.toggleSubTask(0);
+        assertThrows(IllegalStateException.class, () -> boss.markAcademicCompleted(deadline));
+        assertEquals(QuestStatus.ACTIVE, boss.getStatus());
+        assertFalse(boss.isAcademicDone());
+        assertNull(boss.getCompletedAt());
+
+        // D+4 ditolak
+        boss.toggleSubTask(1);
+        assertThrows(IllegalStateException.class, () -> boss.markAcademicCompleted(deadline.plusDays(4)));
+        assertEquals(QuestStatus.ACTIVE, boss.getStatus());
+
+        // D+3 diterima dan menyatukan COMPLETED + completedAt + academicDone tanpa mengubah status battle
+        boss.markAcademicCompleted(deadline.plusDays(3));
+        assertEquals(QuestStatus.COMPLETED, boss.getStatus());
+        assertTrue(boss.isAcademicDone());
+        assertEquals(deadline.plusDays(3), boss.getCompletedAt());
+        assertFalse(boss.isBossDefeated());
+        assertNull(boss.getPendingBattleReward());
+        assertFalse(boss.isAcademicStateInconsistent());
+
+        // Pemanggilan ganda ditolak
+        assertThrows(IllegalStateException.class, () -> boss.markAcademicCompleted(deadline.plusDays(3)));
+
+        // Pemindaian overdue D+5 tidak menghukum atau mengubah status menjadi FAILED
+        int processed = manager.checkOverdue(hero, deadline.plusDays(5));
+        assertEquals(0, processed);
+        assertEquals(QuestStatus.COMPLETED, boss.getStatus());
+        assertEquals(20, hero.getXp());
+    }
+
     private static void assertBossReward(Character hero, Difficulty difficulty, int expectedXp, int expectedGold) {
         BossQuest boss = new BossQuest(1, "Boss " + difficulty, "", BASE_DATE.plusDays(3),
                 difficulty, MonsterType.SLIME, List.of("Sub 1"), BASE_DATE);

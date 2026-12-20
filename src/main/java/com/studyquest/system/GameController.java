@@ -2,13 +2,10 @@ package com.studyquest.system;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.time.Clock;
 import java.time.LocalDate;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
-import java.util.Set;
 import com.studyquest.battle.BattleAction;
 import com.studyquest.battle.BattleEngine;
 import com.studyquest.battle.BattleState;
@@ -28,6 +25,7 @@ import com.studyquest.quest.DailyQuest;
 import com.studyquest.quest.Difficulty;
 import com.studyquest.quest.Quest;
 import com.studyquest.quest.QuestFactory;
+import com.studyquest.quest.QuestStatus;
 import com.studyquest.quest.Reward;
 import com.studyquest.quest.WeeklyQuest;
 
@@ -35,15 +33,31 @@ import com.studyquest.quest.WeeklyQuest;
 public final class GameController {
     private final DataRepository repository;
     private final AuthService auth;
+    private final Clock clock;
     private GameState state;
     private BattleEngine activeBattle;
     private int activeQuestId = -1;
-    private final Map<Integer, Reward> pendingBossRewards = new HashMap<>();
-    private final Set<Integer> claimedBossRewards = new HashSet<>();
+    private boolean battleVictorySavePending;
 
     public GameController(DataRepository repository) {
+        this(repository, Clock.systemDefaultZone());
+    }
+
+    /** Konstruktor dengan sumber waktu terkendali untuk pengujian pergantian tanggal. */
+    public GameController(DataRepository repository, Clock clock) {
         this.repository = Objects.requireNonNull(repository);
+        this.clock = Objects.requireNonNull(clock);
         this.auth = new AuthService(repository);
+    }
+
+    /** Sumber waktu aktif milik controller. */
+    public Clock getClock() {
+        return clock;
+    }
+
+    /** Tanggal sesi saat ini berdasarkan {@link Clock} controller. */
+    public LocalDate currentDate() {
+        return LocalDate.now(clock);
     }
 
     /** Sesi aktif atau null sebelum login; UI hanya membaca lewat getter. */
@@ -106,11 +120,20 @@ public final class GameController {
         state = candidateState;
     }
 
-    /** Tidak melakukan apa pun tanpa sesi; error disk diteruskan ke UI. */
+    /**
+     * Tidak melakukan apa pun tanpa sesi; jika kemenangan battle terakhir tertunda simpan,
+     * simpan kemenangan beserta payload reward secara atomik terlebih dahulu agar HP berkurang
+     * tidak pernah tersimpan tanpa status kemenangan.
+     */
     public void saveNow() throws IOException {
-        if (state != null) {
-            repository.save(state);
+        if (state == null) {
+            return;
         }
+        if (battleVictorySavePending) {
+            persistBattleVictoryIo();
+            return;
+        }
+        repository.save(state);
     }
 
     /** Gagal simpan mempertahankan sesi agar pengguna dapat mencoba lagi. */
@@ -140,7 +163,8 @@ public final class GameController {
     public Quest createQuest(String type, String title, String desc, LocalDate deadline,
             Difficulty difficulty, List<String> subTasks) {
         requireActiveCharacter();
-        Quest quest = QuestFactory.create(type, title, desc, deadline, difficulty, subTasks);
+        LocalDate today = currentDate();
+        Quest quest = QuestFactory.create(type, title, desc, deadline, difficulty, subTasks, today);
         return persistNewQuest(quest);
     }
 
@@ -150,7 +174,8 @@ public final class GameController {
     public BossQuest createBossQuest(String title, String desc, LocalDate deadline,
             Difficulty difficulty, MonsterType bossType, List<String> subTasks) {
         requireActiveCharacter();
-        BossQuest bossQuest = QuestFactory.createBoss(title, desc, deadline, difficulty, bossType, subTasks);
+        LocalDate today = currentDate();
+        BossQuest bossQuest = QuestFactory.createBoss(title, desc, deadline, difficulty, bossType, subTasks, today);
         persistNewQuest(bossQuest);
         return bossQuest;
     }
@@ -168,17 +193,50 @@ public final class GameController {
 
     /**
      * Memperbarui data quest yang ada dan menyimpannya (TRD §7.1).
+     * Memakai kandidat state terpisah agar kegagalan simpan tidak meninggalkan mutasi di memori.
      */
     public boolean updateQuest(Quest quest) {
         requireActiveCharacter();
-        boolean updated = state.getQuestManager().updateQuest(quest);
+        requireNoUnfinishedBattle();
+        LocalDate today = currentDate();
+        processOverdue(today);
+        GameState candidate = state.deepCopy();
+        boolean updated = candidate.getQuestManager().updateQuest(quest);
         if (updated) {
+            if (needsOverdueProcessing(candidate, today)) {
+                candidate.getQuestManager().checkOverdue(candidate.getUser().getCharacter(), today);
+            }
             try {
-                saveNow();
+                repository.save(candidate);
             } catch (IOException exception) {
                 throw new UncheckedIOException("Perubahan quest belum tersimpan. Coba lagi.", exception);
             }
+            state = candidate;
         }
+        return updated;
+    }
+
+    /**
+     * Memperbarui atribut yang dapat diedit pada quest tanpa memutasi entitas aktif sebelum simpan berhasil.
+     */
+    public Quest updateQuest(int questId, String title, String description, LocalDate deadline,
+            Difficulty difficulty, MonsterType bossType, List<String> subTasks) {
+        requireActiveCharacter();
+        requireNoUnfinishedBattle();
+        LocalDate today = currentDate();
+        processOverdue(today);
+        GameState candidate = state.deepCopy();
+        Quest updated = candidate.getQuestManager().updateQuestFields(
+                questId, title, description, deadline, difficulty, bossType, subTasks);
+        if (needsOverdueProcessing(candidate, today)) {
+            candidate.getQuestManager().checkOverdue(candidate.getUser().getCharacter(), today);
+        }
+        try {
+            repository.save(candidate);
+        } catch (IOException exception) {
+            throw new UncheckedIOException("Perubahan quest belum tersimpan. Coba lagi.", exception);
+        }
+        state = candidate;
         return updated;
     }
 
@@ -187,7 +245,20 @@ public final class GameController {
      */
     public boolean deleteQuest(int id) {
         requireActiveCharacter();
+        requireNoUnfinishedBattle();
+        LocalDate today = currentDate();
+        processOverdue(today);
         Quest existing = state.getQuestManager().findById(id);
+        if (existing instanceof BossQuest boss) {
+            if (boss.hasPendingBattleReward()) {
+                throw new IllegalStateException(
+                        "Boss Quest tidak dapat dihapus sebelum reward battle yang tertunda diklaim.");
+            }
+            if (boss.isBattleRewardAmbiguous() || boss.isBattleStateInconsistent()) {
+                throw new IllegalStateException(
+                        "Boss Quest tidak dapat dihapus karena status klaim reward battle lama belum dapat dipastikan.");
+            }
+        }
         boolean removed = state.getQuestManager().removeQuest(id);
         if (removed) {
             try {
@@ -207,6 +278,9 @@ public final class GameController {
      */
     public void toggleSubTask(int questId, int index) {
         requireActiveCharacter();
+        requireNoUnfinishedBattle();
+        LocalDate today = currentDate();
+        processOverdue(today);
         Quest quest = state.getQuestManager().findById(questId);
         if (quest instanceof WeeklyQuest weekly) {
             weekly.toggleSubTask(index);
@@ -232,44 +306,79 @@ public final class GameController {
 
     /**
      * Menyelesaikan quest, memberi reward, menerbitkan event, dan menyimpan state (TRD §7.1).
+     * Memakai kandidat state terpisah agar kegagalan simpan memulihkan seluruh status, XP, gold, streak, dan prestasi.
      */
     public Reward completeQuest(int questId) {
-        Character character = requireActiveCharacter();
-        Reward reward = state.getQuestManager().completeQuest(questId, character);
+        requireActiveCharacter();
+        requireNoUnfinishedBattle();
+        LocalDate today = currentDate();
+        processOverdue(today);
+        GameState candidate = state.deepCopy();
+        Character candidateCharacter = candidate.getUser().getCharacter();
+        Reward reward = candidate.getQuestManager().completeQuest(questId, candidateCharacter, today);
         try {
-            saveNow();
+            repository.save(candidate);
         } catch (IOException exception) {
             throw new UncheckedIOException("Penyelesaian quest belum tersimpan. Coba lagi.", exception);
         }
+        state = candidate;
         return reward;
     }
 
     /**
-     * Mengevaluasi quest overdue/failed saat login dan menyegarkan Daily Quest (TRD §7.1).
+     * Mengevaluasi quest overdue/failed dan menyegarkan Daily Quest menggunakan tanggal sesi (TRD §7.1).
+     * Tidak menulis ke disk apabila tidak ada perubahan.
      */
     public int processOverdue() {
+        return processOverdue(currentDate());
+    }
+
+    private int processOverdue(LocalDate today) {
         GameState session = requireSession();
         Character character = session.getUser().getCharacter();
         if (character == null) {
             return 0;
         }
-        LocalDate today = LocalDate.now();
-        boolean dailyNeedRefresh = hasDailyNeedingRefresh(session, today);
-        int processed = session.getQuestManager().checkOverdue(character, today);
-        if (processed > 0 || dailyNeedRefresh) {
-            try {
-                saveNow();
-            } catch (IOException exception) {
-                throw new UncheckedIOException("Pembaruan status quest belum tersimpan.", exception);
-            }
+        if (!needsOverdueProcessing(session, today)) {
+            return 0;
         }
+        requireNoUnfinishedBattle();
+        GameState candidate = session.deepCopy();
+        int processed = candidate.getQuestManager().checkOverdue(candidate.getUser().getCharacter(), today);
+        try {
+            repository.save(candidate);
+        } catch (IOException exception) {
+            throw new UncheckedIOException("Pembaruan status quest belum tersimpan.", exception);
+        }
+        state = candidate;
         return processed;
     }
 
-    private static boolean hasDailyNeedingRefresh(GameState session, LocalDate today) {
+    private static boolean needsOverdueProcessing(GameState session, LocalDate today) {
         for (Quest quest : session.getQuestManager().getAllQuests()) {
-            if (quest instanceof DailyQuest && today.isAfter(quest.getDeadline())) {
-                return true;
+            if (quest instanceof DailyQuest) {
+                if (today.isAfter(quest.getDeadline())) {
+                    return true;
+                }
+                continue;
+            }
+            if (quest.getStatus() != QuestStatus.ACTIVE) {
+                continue;
+            }
+            long daysLate = quest.getDaysLate(today);
+            if (daysLate <= 0) {
+                continue;
+            }
+            if (quest instanceof WeeklyQuest weekly) {
+                if (!weekly.isOverduePenaltyApplied()
+                        || (daysLate > Quest.LATE_MAX_DAYS && !weekly.isFailedPenaltyApplied())) {
+                    return true;
+                }
+            } else if (quest instanceof BossQuest boss) {
+                if (!boss.isOverduePenaltyApplied()
+                        || (daysLate > Quest.LATE_MAX_DAYS && !boss.isFailedPenaltyApplied())) {
+                    return true;
+                }
             }
         }
         return false;
@@ -283,34 +392,61 @@ public final class GameController {
      */
     public BattleEngine startBossBattle(int questId) {
         Character character = requireActiveCharacter();
-        if (questId < 0) {
+        if (questId <= 0) {
             throw new IllegalArgumentException("Quest boss tidak valid.");
         }
         if (activeBattle != null && !activeBattle.getState().isFinished()) {
             throw new IllegalStateException("Selesaikan battle yang sedang berjalan terlebih dahulu.");
         }
-        MonsterType type;
-        double progress;
-        Quest quest = state.getQuestManager().findById(questId);
-        if (quest != null) {
-            if (!(quest instanceof BossQuest bossQuest)) {
-                throw new IllegalArgumentException("Quest yang dipilih bukan Boss Quest.");
-            }
-            if (bossQuest.isBossDefeated()) {
-                throw new IllegalStateException("Boss pada quest ini sudah dikalahkan.");
-            }
-            type = bossQuest.getBossType();
-            progress = bossQuest.getSubTaskProgress();
-        } else {
-            type = MonsterType.values()[Math.floorMod(questId, MonsterType.values().length)];
-            progress = 0.0;
+        if (battleVictorySavePending) {
+            throw new IllegalStateException("Simpan hasil kemenangan battle sebelumnya terlebih dahulu.");
         }
+        Quest quest = state.getQuestManager().findById(questId);
+        if (quest == null) {
+            throw new IllegalArgumentException("Boss Quest dengan id " + questId + " tidak ditemukan.");
+        }
+        if (!(quest instanceof BossQuest bossQuest)) {
+            throw new IllegalArgumentException("Quest yang dipilih bukan Boss Quest.");
+        }
+        if (bossQuest.isBattleStateInconsistent()) {
+            throw new IllegalStateException("Status battle boss tidak konsisten. Data dipertahankan tanpa perubahan.");
+        }
+        if (bossQuest.isBossDefeated()) {
+            throw new IllegalStateException("Boss pada quest ini sudah dikalahkan.");
+        }
+        MonsterType type = bossQuest.getBossType();
+        double progress = bossQuest.getSubTaskProgress();
         Monster monster = MonsterFactory.createWeakened(type, character.getLevel(), progress);
         BattleEngine battle = new BattleEngine();
         battle.start(character, monster);
         this.activeBattle = battle;
         this.activeQuestId = questId;
+        this.battleVictorySavePending = false;
         return battle;
+    }
+
+    /** True jika kemenangan battle terakhir gagal disimpan dan menunggu percobaan simpan ulang. */
+    public boolean isBattleVictorySavePending() {
+        return battleVictorySavePending;
+    }
+
+    /** Mesin battle yang terakhir dimulai pada sesi ini (atau null jika tidak ada). */
+    public BattleEngine getActiveBattle() {
+        return activeBattle;
+    }
+
+    /** ID Boss Quest yang sedang atau terakhir dilawan pada sesi ini (-1 jika tidak ada). */
+    public int getActiveQuestId() {
+        return activeQuestId;
+    }
+
+    /** Mencoba menyimpan ulang hasil kemenangan battle yang gagal tersimpan sebelumnya. */
+    public void retrySaveBattleResult() {
+        requireActiveCharacter();
+        if (!battleVictorySavePending || activeBattle == null || activeBattle.getState() != BattleState.WON) {
+            throw new IllegalStateException("Tidak ada hasil kemenangan battle yang menunggu disimpan.");
+        }
+        persistBattleVictory();
     }
 
     /**
@@ -356,15 +492,26 @@ public final class GameController {
      */
     public Reward claimBossReward(int questId) {
         Character character = requireActiveCharacter();
+        if (battleVictorySavePending && activeQuestId == questId) {
+            throw new IllegalStateException("Hasil kemenangan battle belum tersimpan. Simpan ulang terlebih dahulu.");
+        }
         Quest found = state.getQuestManager().findById(questId);
-        BossQuest bossQuest = found instanceof BossQuest bq ? bq : null;
-        if ((bossQuest != null && bossQuest.isBattleRewardClaimed()) || claimedBossRewards.contains(questId)) {
+        if (!(found instanceof BossQuest bossQuest)) {
+            throw new IllegalArgumentException("Boss Quest dengan id " + questId + " tidak ditemukan.");
+        }
+        if (bossQuest.isBattleStateInconsistent()) {
+            throw new IllegalStateException("Status reward battle tidak konsisten. Data dipertahankan tanpa pembayaran otomatis.");
+        }
+        if (bossQuest.isBattleRewardClaimed()) {
             throw new IllegalStateException("Reward boss sudah diklaim.");
         }
-        Reward reward = pendingBossRewards.get(questId);
-        if (reward == null) {
+        if (bossQuest.isBattleRewardAmbiguous()) {
+            throw new IllegalStateException("Status klaim reward battle lama tidak dapat dipastikan. Data dipertahankan untuk pemulihan manual.");
+        }
+        if (!bossQuest.hasPendingBattleReward()) {
             throw new IllegalStateException("Tidak ada reward boss yang menunggu diklaim.");
         }
+        Reward reward = bossQuest.getPendingBattleReward();
         Inventory inventory = character.getInventory();
         Item bonusItem = reward.getBonusItem();
         if (inventory.isFull()) {
@@ -375,9 +522,18 @@ public final class GameController {
             inventory.addItem(bonusItem);
         }
         inventory.addGold(reward.getGold());
+        LocalDate today = currentDate();
         try {
             character.gainXP(reward.getXp(), () ->
-                    state.getStats().recordBonusXp(reward.getXp(), LocalDate.now(), this::saveAfterBattle));
+                    state.getStats().recordBonusXp(reward.getXp(), today, () -> {
+                        bossQuest.markBattleRewardClaimed();
+                        try {
+                            saveAfterBattle();
+                        } catch (RuntimeException saveFailure) {
+                            bossQuest.restorePendingBattleReward(reward);
+                            throw saveFailure;
+                        }
+                    }));
         } catch (RuntimeException exception) {
             inventory.spendGold(reward.getGold());
             if (bonusItem != null) {
@@ -385,20 +541,13 @@ public final class GameController {
             }
             throw exception;
         }
-        if (bossQuest != null && !bossQuest.isBattleRewardClaimed()) {
-            bossQuest.markBattleRewardClaimed();
-            saveAfterBattle();
-        }
-        pendingBossRewards.remove(questId);
-        claimedBossRewards.add(questId);
         return reward;
     }
 
     private void clearBattleSession() {
         activeBattle = null;
         activeQuestId = -1;
-        pendingBossRewards.clear();
-        claimedBossRewards.clear();
+        battleVictorySavePending = false;
     }
 
     private Character requireActiveCharacter() {
@@ -417,14 +566,45 @@ public final class GameController {
             return;
         }
         if (activeBattle.getState() == BattleState.WON) {
-            if (state.getQuestManager().findById(activeQuestId) instanceof BossQuest) {
-                state.getQuestManager().recordBossDefeated(activeQuestId);
-            }
-            if (!claimedBossRewards.contains(activeQuestId)) {
-                pendingBossRewards.put(activeQuestId, activeBattle.getResult().getReward());
-            }
+            persistBattleVictory();
+            return;
         }
         saveAfterBattle();
+    }
+
+    private void requireNoUnfinishedBattle() {
+        if (activeBattle != null && !activeBattle.getState().isFinished()) {
+            throw new IllegalStateException("Selesaikan battle yang sedang berjalan terlebih dahulu.");
+        }
+        if (battleVictorySavePending) {
+            throw new IllegalStateException("Simpan hasil kemenangan battle sebelumnya terlebih dahulu.");
+        }
+    }
+
+    private void persistBattleVictory() {
+        try {
+            persistBattleVictoryIo();
+        } catch (IOException exception) {
+            throw new UncheckedIOException("Gagal menyimpan hasil kemenangan battle. Coba simpan ulang.", exception);
+        }
+    }
+
+    private void persistBattleVictoryIo() throws IOException {
+        if (activeBattle == null || activeBattle.getState() != BattleState.WON || activeQuestId <= 0) {
+            battleVictorySavePending = false;
+            return;
+        }
+        GameState candidate = state.deepCopy();
+        candidate.getQuestManager().recordBossDefeated(
+                activeQuestId, activeBattle.getResult().getReward(), currentDate());
+        try {
+            repository.save(candidate);
+        } catch (IOException exception) {
+            battleVictorySavePending = true;
+            throw exception;
+        }
+        state = candidate;
+        battleVictorySavePending = false;
     }
 
     private void saveAfterBattle() {

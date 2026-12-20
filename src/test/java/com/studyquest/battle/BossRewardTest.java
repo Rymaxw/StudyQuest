@@ -7,12 +7,15 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
+import java.util.List;
 import com.studyquest.character.Character;
 import com.studyquest.item.Consumable;
 import com.studyquest.item.EffectType;
 import com.studyquest.item.Inventory;
 import com.studyquest.item.InventoryFullException;
 import com.studyquest.item.Item;
+import com.studyquest.quest.BossQuest;
+import com.studyquest.quest.Difficulty;
 import com.studyquest.quest.Reward;
 import com.studyquest.system.FileDataRepository;
 import com.studyquest.system.GameController;
@@ -30,32 +33,35 @@ class BossRewardTest {
         int xpBefore = hero.getXp();
         int goldBefore = hero.getInventory().getGold();
 
-        BattleEngine engine = controller.startBossBattle(0);
+        BossQuest boss = createSlimeBoss(controller);
+        BattleEngine engine = controller.startBossBattle(boss.getId());
         fightToWin(controller, engine);
         assertEquals(BattleState.WON, engine.getState());
         assertStudyProgress(controller.getStats(), 0);
 
-        Reward reward = controller.claimBossReward(0);
+        Reward reward = controller.claimBossReward(boss.getId());
+        Character heroAfter = controller.getState().getUser().getCharacter();
         assertEquals(engine.getResult().getReward().getXp(), reward.getXp());
         assertStudyProgress(controller.getStats(), reward.getXp());
         var reloaded = new GameController(new FileDataRepository(folder));
         reloaded.login("Deo", "secret");
         assertStudyProgress(reloaded.getStats(), reward.getXp());
-        assertThrows(IllegalStateException.class, () -> reloaded.claimBossReward(0));
+        assertThrows(IllegalStateException.class, () -> reloaded.claimBossReward(boss.getId()));
         assertStudyProgress(reloaded.getStats(), reward.getXp());
-        assertEquals(xpBefore + reward.getXp(), hero.getXp());
-        assertEquals(goldBefore + reward.getGold(), hero.getInventory().getGold());
-        assertTrue(hero.getInventory().contains(reward.getBonusItem()));
+        assertEquals(xpBefore + reward.getXp(), heroAfter.getXp());
+        assertEquals(goldBefore + reward.getGold(), heroAfter.getInventory().getGold());
+        assertTrue(heroAfter.getInventory().contains(reward.getBonusItem()));
     }
 
     @Test
     void secondClaimIsRejected() {
         GameController controller = newController();
-        BattleEngine engine = controller.startBossBattle(0);
+        BossQuest boss = createSlimeBoss(controller);
+        BattleEngine engine = controller.startBossBattle(boss.getId());
         fightToWin(controller, engine);
-        Reward reward = controller.claimBossReward(0);
+        Reward reward = controller.claimBossReward(boss.getId());
 
-        assertThrows(IllegalStateException.class, () -> controller.claimBossReward(0));
+        assertThrows(IllegalStateException.class, () -> controller.claimBossReward(boss.getId()));
         assertStudyProgress(controller.getStats(), reward.getXp());
     }
 
@@ -71,23 +77,26 @@ class BossRewardTest {
         int xpBefore = hero.getXp();
         int goldBefore = inventory.getGold();
 
-        BattleEngine engine = controller.startBossBattle(0);
+        BossQuest boss = createSlimeBoss(controller);
+        BattleEngine engine = controller.startBossBattle(boss.getId());
         fightToWin(controller, engine);
-        assertTrue(inventory.isFull());
+        Character heroAfterWin = controller.getState().getUser().getCharacter();
+        Inventory inventoryAfterWin = heroAfterWin.getInventory();
+        assertTrue(inventoryAfterWin.isFull());
 
-        assertThrows(InventoryFullException.class, () -> controller.claimBossReward(0));
+        assertThrows(InventoryFullException.class, () -> controller.claimBossReward(boss.getId()));
         assertStudyProgress(controller.getStats(), 0);
-        assertEquals(xpBefore, hero.getXp());
-        assertEquals(goldBefore, inventory.getGold());
-        assertTrue(inventory.isFull());
+        assertEquals(xpBefore, heroAfterWin.getXp());
+        assertEquals(goldBefore, inventoryAfterWin.getGold());
+        assertTrue(inventoryAfterWin.isFull());
 
-        Item removed = inventory.getItems().getFirst();
-        inventory.removeItem(removed);
-        Reward reward = controller.claimBossReward(0);
+        Item removed = inventoryAfterWin.getItems().getFirst();
+        inventoryAfterWin.removeItem(removed);
+        Reward reward = controller.claimBossReward(boss.getId());
         assertStudyProgress(controller.getStats(), reward.getXp());
-        assertEquals(xpBefore + reward.getXp(), hero.getXp());
-        assertEquals(goldBefore + reward.getGold(), inventory.getGold());
-        assertTrue(inventory.contains(reward.getBonusItem()));
+        assertEquals(xpBefore + reward.getXp(), heroAfterWin.getXp());
+        assertEquals(goldBefore + reward.getGold(), inventoryAfterWin.getGold());
+        assertTrue(inventoryAfterWin.contains(reward.getBonusItem()));
     }
 
     @Test
@@ -95,32 +104,34 @@ class BossRewardTest {
         GameController controller = newController();
         Character hero = controller.getState().getUser().getCharacter();
         hero.gainXP(90);
-        BattleEngine engine = controller.startBossBattle(0);
+        BossQuest boss = createSlimeBoss(controller);
+        BattleEngine engine = controller.startBossBattle(boss.getId());
         fightToWin(controller, engine);
         assertEquals(BattleState.WON, engine.getState());
-        int hpBefore = hero.getHp();
-        int attackBefore = hero.getAttack();
-        int maxHpBefore = hero.getMaxHp();
+        Character heroAfterWin = controller.getState().getUser().getCharacter();
+        int hpBefore = heroAfterWin.getHp();
+        int attackBefore = heroAfterWin.getAttack();
+        int maxHpBefore = heroAfterWin.getMaxHp();
         var stats = controller.getStats();
 
         Path blockedTemporary = Files.createDirectory(folder.resolve("deo.dat.tmp"));
         Path blocker = Files.createFile(blockedTemporary.resolve("blocker"));
-        assertThrows(UncheckedIOException.class, () -> controller.claimBossReward(0));
+        assertThrows(UncheckedIOException.class, () -> controller.claimBossReward(boss.getId()));
         assertStudyProgress(stats, 0);
         assertStudyProgress(new FileDataRepository(folder).load("deo").getStats(), 0);
-        assertEquals(1, hero.getLevel());
-        assertEquals(90, hero.getXp());
-        assertEquals(hpBefore, hero.getHp());
-        assertEquals(attackBefore, hero.getAttack());
-        assertEquals(maxHpBefore, hero.getMaxHp());
-        assertEquals(0, hero.getInventory().getGold());
-        assertEquals(0, hero.getInventory().size());
+        assertEquals(1, heroAfterWin.getLevel());
+        assertEquals(90, heroAfterWin.getXp());
+        assertEquals(hpBefore, heroAfterWin.getHp());
+        assertEquals(attackBefore, heroAfterWin.getAttack());
+        assertEquals(maxHpBefore, heroAfterWin.getMaxHp());
+        assertEquals(0, heroAfterWin.getInventory().getGold());
+        assertEquals(0, heroAfterWin.getInventory().size());
 
         Files.delete(blocker);
         Files.delete(blockedTemporary);
-        Reward reward = controller.claimBossReward(0);
-        assertEquals(2, hero.getLevel());
-        assertEquals(90 + reward.getXp() - Character.BASE_XP, hero.getXp());
+        Reward reward = controller.claimBossReward(boss.getId());
+        assertEquals(2, heroAfterWin.getLevel());
+        assertEquals(90 + reward.getXp() - Character.BASE_XP, heroAfterWin.getXp());
         assertStudyProgress(stats, reward.getXp());
         assertStudyProgress(new FileDataRepository(folder).load("deo").getStats(), reward.getXp());
     }
@@ -139,6 +150,11 @@ class BossRewardTest {
         controller.register("Deo", "secret");
         controller.createCharacter("Warrior", "Deo");
         return controller;
+    }
+
+    private static BossQuest createSlimeBoss(GameController controller) {
+        return controller.createBossQuest("Boss Uji", "Slime uji", LocalDate.now().plusDays(5),
+                Difficulty.MEDIUM, MonsterType.SLIME, List.of("Sub 1"));
     }
 
     private static void fightToWin(GameController controller, BattleEngine engine) {

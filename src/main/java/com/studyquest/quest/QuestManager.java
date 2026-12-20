@@ -9,6 +9,7 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
+import com.studyquest.battle.MonsterType;
 import com.studyquest.character.Character;
 import com.studyquest.item.Item;
 import com.studyquest.system.EventType;
@@ -44,17 +45,85 @@ public class QuestManager implements Serializable {
 
     public boolean updateQuest(Quest updatedQuest) {
         Objects.requireNonNull(updatedQuest, "Quest wajib diisi.");
-        for (int i = 0; i < quests.size(); i++) {
-            Quest existing = quests.get(i);
-            if (existing.getId() == updatedQuest.getId()) {
-                if (existing != updatedQuest) {
-                    preservePenaltyFlags(existing, updatedQuest);
-                    quests.set(i, updatedQuest);
+        Quest existing = findById(updatedQuest.getId());
+        if (existing == null) {
+            throw new IllegalArgumentException("Quest dengan id " + updatedQuest.getId() + " tidak ditemukan.");
+        }
+        if (!existing.getClass().equals(updatedQuest.getClass())) {
+            throw new IllegalArgumentException("Jenis quest tidak dapat diubah.");
+        }
+        MonsterType bossType = updatedQuest instanceof BossQuest boss ? boss.getBossType() : null;
+        List<String> subTasks = null;
+        if (updatedQuest instanceof WeeklyQuest weekly) {
+            subTasks = weekly.getSubTasks();
+        } else if (updatedQuest instanceof BossQuest boss) {
+            subTasks = boss.getSubTasks();
+        }
+        updateQuestFields(
+                existing.getId(),
+                updatedQuest.getTitle(),
+                updatedQuest.getDescription(),
+                updatedQuest.getDeadline(),
+                updatedQuest.getDifficulty(),
+                bossType,
+                subTasks);
+        return true;
+    }
+
+    /**
+     * Memperbarui hanya atribut yang boleh diedit pada entitas quest milik akun aktif
+     * tanpa mengganti objek tersimpan maupun menghapus riwayat status, penalti, atau reward battle.
+     */
+    public Quest updateQuestFields(int questId, String title, String description, LocalDate deadline,
+            Difficulty difficulty, MonsterType bossType, List<String> subTasks) {
+        Quest existing = findById(questId);
+        if (existing == null) {
+            throw new IllegalArgumentException("Quest dengan id " + questId + " tidak ditemukan.");
+        }
+        if (existing.getStatus() != QuestStatus.ACTIVE) {
+            throw new IllegalStateException("Quest yang sudah selesai atau gagal tidak dapat diubah.");
+        }
+        if (title == null || title.strip().isEmpty() || title.strip().length() > Quest.MAX_TITLE_LENGTH) {
+            throw new IllegalArgumentException("Judul quest harus 1 sampai 100 karakter.");
+        }
+        Objects.requireNonNull(difficulty, "Tingkat kesulitan wajib diisi.");
+
+        if (!(existing instanceof DailyQuest)) {
+            Objects.requireNonNull(deadline, "Deadline quest wajib diisi.");
+            if (deadline.isBefore(existing.getCreatedAt())) {
+                throw new IllegalArgumentException("Deadline tidak boleh sebelum tanggal pembuatan.");
+            }
+            if (subTasks == null || subTasks.isEmpty()) {
+                throw new IllegalArgumentException("Minimal harus ada 1 sub-tugas.");
+            }
+            for (String task : subTasks) {
+                if (task == null || task.strip().isEmpty()) {
+                    throw new IllegalArgumentException("Nama sub-tugas tidak boleh kosong.");
                 }
-                return true;
             }
         }
-        return false;
+        if (existing instanceof BossQuest existingBoss) {
+            MonsterType targetBossType = bossType != null ? bossType : existingBoss.getBossType();
+            if (existingBoss.isBossDefeated() && targetBossType != existingBoss.getBossType()) {
+                throw new IllegalStateException("Jenis boss tidak dapat diubah setelah boss dikalahkan.");
+            }
+        }
+
+        existing.setTitle(title);
+        existing.setDescription(description);
+        existing.setDifficulty(difficulty);
+        if (!(existing instanceof DailyQuest)) {
+            existing.setDeadline(deadline);
+        }
+        if (existing instanceof WeeklyQuest weekly) {
+            weekly.setSubTasks(subTasks);
+        } else if (existing instanceof BossQuest boss) {
+            boss.setSubTasks(subTasks);
+            if (!boss.isBossDefeated() && bossType != null) {
+                boss.setBossType(bossType);
+            }
+        }
+        return existing;
     }
 
     public boolean removeQuest(int id) {
@@ -234,20 +303,35 @@ public class QuestManager implements Serializable {
      * @param id id Boss Quest yang boss-nya dikalahkan
      */
     public void recordBossDefeated(int id) {
-        recordBossDefeated(id, LocalDate.now());
+        recordBossDefeated(id, (Reward) null, LocalDate.now());
     }
 
     /**
      * Varian deterministik {@link #recordBossDefeated(int)} dengan tanggal uji.
      */
     public void recordBossDefeated(int id, LocalDate today) {
+        recordBossDefeated(id, null, today);
+    }
+
+    /**
+     * Mencatat kemenangan battle beserta payload reward tertunda dan menerbitkan event BOSS_DEFEATED tepat sekali.
+     *
+     * @param id id Boss Quest yang boss-nya dikalahkan
+     * @param pendingReward reward nyata hasil battle engine (boleh null untuk pemanggilan kompatibilitas lama)
+     * @param today tanggal kejadian
+     */
+    public void recordBossDefeated(int id, Reward pendingReward, LocalDate today) {
         Objects.requireNonNull(today, "Tanggal kejadian wajib diisi.");
         Quest quest = findById(id);
         if (!(quest instanceof BossQuest bossQuest)) {
             throw new IllegalArgumentException("Boss Quest dengan id " + id + " tidak ditemukan.");
         }
         if (!bossQuest.isBossDefeated()) {
-            bossQuest.markBossDefeated();
+            if (pendingReward != null) {
+                bossQuest.markBossDefeated(pendingReward);
+            } else {
+                bossQuest.markBossDefeated();
+            }
             fireEvent(new GameEvent(EventType.BOSS_DEFEATED, 0, today, false));
         }
     }
@@ -303,24 +387,6 @@ public class QuestManager implements Serializable {
             return true;
         }
         return false;
-    }
-
-    private void preservePenaltyFlags(Quest source, Quest target) {
-        if (source instanceof WeeklyQuest oldWeekly && target instanceof WeeklyQuest newWeekly) {
-            if (oldWeekly.isOverduePenaltyApplied()) {
-                newWeekly.markOverduePenaltyApplied();
-            }
-            if (oldWeekly.isFailedPenaltyApplied()) {
-                newWeekly.markFailedPenaltyApplied();
-            }
-        } else if (source instanceof BossQuest oldBoss && target instanceof BossQuest newBoss) {
-            if (oldBoss.isOverduePenaltyApplied()) {
-                newBoss.markOverduePenaltyApplied();
-            }
-            if (oldBoss.isFailedPenaltyApplied()) {
-                newBoss.markFailedPenaltyApplied();
-            }
-        }
     }
 
     private void readObject(ObjectInputStream in) throws IOException, ClassNotFoundException {

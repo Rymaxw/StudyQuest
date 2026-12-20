@@ -9,9 +9,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDate;
+import java.util.List;
 import com.studyquest.character.Character;
 import com.studyquest.item.Consumable;
 import com.studyquest.item.EffectType;
+import com.studyquest.quest.BossQuest;
+import com.studyquest.quest.Difficulty;
 import com.studyquest.quest.Reward;
 import com.studyquest.system.DataRepository;
 import com.studyquest.system.FileDataRepository;
@@ -33,11 +37,12 @@ class SurrenderOnCloseTest {
         hero.getInventory().addItem(potion);
         controller.saveNow();
 
+        BossQuest boss = createSlimeBoss(controller);
         int hpBeforeClose = hero.getHp();
         int xpBefore = hero.getXp();
         int goldBefore = hero.getInventory().getGold();
 
-        BattleEngine engine = controller.startBossBattle(0);
+        BattleEngine engine = controller.startBossBattle(boss.getId());
         controller.battleAction(BattleAction.ATTACK, 0);
         controller.battleAction(BattleAction.USE_ITEM, 0);
         assertTrue(engine.getState() == BattleState.PLAYER_TURN
@@ -81,7 +86,8 @@ class SurrenderOnCloseTest {
     void failedSaveOnClosePropagatesAndRetryCompletesWithSingleSurrender() throws IOException {
         CountingRepository repository = new CountingRepository(folder);
         GameController controller = newController(repository);
-        BattleEngine engine = controller.startBossBattle(0);
+        BossQuest boss = createSlimeBoss(controller);
+        BattleEngine engine = controller.startBossBattle(boss.getId());
         controller.battleAction(BattleAction.ATTACK, 0);
         assertTrue(engine.getState() == BattleState.PLAYER_TURN
                 || engine.getState() == BattleState.MONSTER_TURN);
@@ -114,7 +120,8 @@ class SurrenderOnCloseTest {
         CountingRepository repository = new CountingRepository(folder);
         GameController controller = newController(repository);
         Character hero = controller.getState().getUser().getCharacter();
-        BattleEngine engine = controller.startBossBattle(0);
+        BossQuest boss = createSlimeBoss(controller);
+        BattleEngine engine = controller.startBossBattle(boss.getId());
         controller.battleAction(BattleAction.ATTACK, 0);
 
         int attemptsBeforeSurrender = repository.saveAttempts();
@@ -151,7 +158,8 @@ class SurrenderOnCloseTest {
     void closingAfterWonBattleSavesOnceAndKeepsRewardClaimableInSameSession() throws IOException {
         CountingRepository repository = new CountingRepository(folder);
         GameController controller = newController(repository);
-        BattleEngine engine = controller.startBossBattle(0);
+        BossQuest boss = createSlimeBoss(controller);
+        BattleEngine engine = controller.startBossBattle(boss.getId());
         while (engine.getState() == BattleState.PLAYER_TURN) {
             controller.battleAction(BattleAction.ATTACK, 0);
         }
@@ -167,7 +175,7 @@ class SurrenderOnCloseTest {
         assertEquals(BattleState.WON, engine.getState());
         assertEquals(hpAfterWin, controller.getState().getUser().getCharacter().getHp());
 
-        Reward claimed = controller.claimBossReward(0);
+        Reward claimed = controller.claimBossReward(boss.getId());
         assertNotNull(claimed);
         assertTrue(claimed.getXp() > 0);
     }
@@ -193,6 +201,11 @@ class SurrenderOnCloseTest {
         controller.register("Deo", "secret");
         controller.createCharacter("Warrior", "Deo");
         return controller;
+    }
+
+    private static BossQuest createSlimeBoss(GameController controller) {
+        return controller.createBossQuest("Boss Uji", "Slime uji", LocalDate.now().plusDays(5),
+                Difficulty.MEDIUM, MonsterType.SLIME, List.of("Sub 1"));
     }
 
     private static final class CountingRepository implements DataRepository {

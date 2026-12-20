@@ -101,7 +101,7 @@ class ModuleOneUiTest {
         var controller=new GameController(new FileDataRepository(folder));
         controller.register("movement","secret"); controller.createCharacter("Warrior","Max");
         Stage stage=desktop; StackPane root=fx(StackPane::new);
-        Router router=fx(()->{stage.setScene(new Scene(root,1280,720));var r=new Router(controller,stage,root);stage.show();r.backToHub();return r;});
+        Router router=fx(()->{stage.setScene(new Scene(root,1280,720));var r=new Router(controller,stage,root);stage.centerOnScreen();stage.show();r.backToHub();return r;});
         fx(()->{root.applyCss();root.layout();activate(stage,root.lookup("#hub-room"));return null;});
         long focusDeadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(2);
         while(!fx(stage::isFocused)&&System.nanoTime()<focusDeadline) Thread.sleep(25);
@@ -116,12 +116,40 @@ class ModuleOneUiTest {
         fx(()->{router.show("PROFILE");return null;});
         double stopped=fx(holder.player::getLayoutX);
         fx(()->{key(holder.room,KeyEvent.KEY_PRESSED,KeyCode.D);return null;}); Thread.sleep(100);
+        fx(()->{key(holder.room,KeyEvent.KEY_RELEASED,KeyCode.D);return null;});
         assertEquals(stopped,fx(holder.player::getLayoutX));
-        fx(()->{router.backToHub();activate(stage,holder.room);return null;});
-        Stage other=fx(()->{Stage s=new Stage();s.setScene(new Scene(new StackPane(),100,100));s.show();s.requestFocus();return s;});
-        await(()->!stage.isFocused());
-        double unfocused=fx(holder.player::getLayoutX); Thread.sleep(100); assertEquals(unfocused,fx(holder.player::getLayoutX));
-        fx(()->{other.hide();activate(stage,holder.room);return null;}); await(stage::isFocused);
+        fx(()->{router.backToHub();stage.toFront();stage.requestFocus();holder.room.requestFocus();return null;});
+        await(()->stage.isFocused()&&stage.getScene().getFocusOwner()==holder.room);
+        fx(()->{holder.player.relocate(60,220);key(holder.room,KeyEvent.KEY_PRESSED,KeyCode.D);return null;});
+        try {
+            await(()->holder.player.getLayoutX()>60.0);
+            Stage other=fx(()->{
+                Stage s=new Stage();
+                s.initOwner(stage);
+                s.setScene(new Scene(new StackPane(),100,100));
+                s.show();
+                Platform.runLater(()->{s.toFront();s.requestFocus();});
+                return s;
+            });
+            try {
+                await(()->other.isFocused()&&!stage.isFocused());
+                double unfocused=fx(holder.player::getLayoutX);
+                Thread.sleep(100);
+                assertTrue(fx(()->other.isFocused()&&!stage.isFocused()));
+                assertEquals(unfocused,fx(holder.player::getLayoutX));
+            } finally {
+                fx(()->{other.hide();return null;});
+                await(()->!other.isShowing());
+                fx(()->{Platform.runLater(()->{stage.toFront();stage.requestFocus();});return null;});
+                await(stage::isFocused);
+            }
+            double afterRecover=fx(holder.player::getLayoutX);
+            Thread.sleep(100);
+            assertEquals(afterRecover,fx(holder.player::getLayoutX));
+        } finally {
+            fx(()->{key(holder.room,KeyEvent.KEY_RELEASED,KeyCode.D);holder.room.requestFocus();return null;});
+        }
+        await(()->stage.getScene().getFocusOwner()==holder.room);
         fx(()->{holder.player.relocate(1,220);holder.room.requestFocus();key(holder.room,KeyEvent.KEY_PRESSED,KeyCode.A);return null;});
         Thread.sleep(150);
         fx(()->{key(holder.room,KeyEvent.KEY_RELEASED,KeyCode.A);return null;});
@@ -197,9 +225,11 @@ class ModuleOneUiTest {
     private static void activate(Stage stage,Node room) {
         stage.toFront();stage.requestFocus();
         var bounds=room.localToScreen(room.getBoundsInLocal());
-        var robot=new javafx.scene.robot.Robot();
-        robot.mouseMove(bounds.getCenterX(),bounds.getCenterY());
-        robot.mouseClick(javafx.scene.input.MouseButton.PRIMARY);
+        if (bounds!=null&&bounds.getWidth()>20&&bounds.getHeight()>20) {
+            var robot=new javafx.scene.robot.Robot();
+            robot.mouseMove(bounds.getCenterX(),bounds.getCenterY());
+            robot.mouseClick(javafx.scene.input.MouseButton.PRIMARY);
+        }
         room.requestFocus();
     }
     private static void key(Node node,javafx.event.EventType<KeyEvent> type,KeyCode code) {
