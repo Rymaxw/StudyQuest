@@ -8,8 +8,13 @@ import org.junit.jupiter.api.Test;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.InvalidObjectException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
+import java.lang.reflect.Field;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -555,5 +560,212 @@ public class InventoryAndShopTest {
         assertFalse(inventory.contains(normalSword));
         assertEquals(atkBefore, hero.getAttack());
         assertEquals(sizeBefore, inventory.size());
+    }
+
+    @Test
+    @DisplayName("13. Deserialisasi Inventory M1 tanpa field equipped, round-trip modern, dan penolakan stream invalid")
+    void testLegacyModuleOneInventoryDeserializationAndValidation() throws Exception {
+        // Fixture inventory-m1.b64 diserialisasi dari commit historis M1: d277f6e21ebcaf3e7ee660fcea6a90461aa68c88
+        byte[] legacyBytes;
+        try (InputStream stream = InventoryAndShopTest.class.getResourceAsStream("inventory-m1.b64")) {
+            assertNotNull(stream, "Resource inventory-m1.b64 harus tersedia.");
+            String b64 = new String(stream.readAllBytes(), StandardCharsets.UTF_8).trim();
+            legacyBytes = Base64.getDecoder().decode(b64);
+        }
+
+        Inventory legacyInv;
+        try (ObjectInputStream ois = new ObjectInputStream(new ByteArrayInputStream(legacyBytes))) {
+            legacyInv = (Inventory) ois.readObject();
+        }
+        assertEquals(20, legacyInv.getCapacity());
+        assertEquals(200, legacyInv.getGold());
+        assertEquals(0, legacyInv.size());
+        assertTrue(legacyInv.getItems().isEmpty());
+        assertTrue(legacyInv.getEquipped().isEmpty());
+        assertNull(legacyInv.getEquipped(EquipSlot.ARMOR));
+        assertNull(legacyInv.getEquipped(EquipSlot.WEAPON));
+        assertNull(legacyInv.getEquipped(EquipSlot.ACCESSORY));
+
+        // Mutasi setelah deserialisasi M1: addItem, equip, unequip, dan round-trip modern
+        Equipment armor = new Equipment("LEATHER_ARMOR", "Leather Armor", 80, EquipSlot.ARMOR, 30, 0, 0);
+        legacyInv.addItem(armor);
+        assertEquals(1, legacyInv.size());
+        assertTrue(legacyInv.getEquipped().isEmpty());
+
+        Warrior carrier = new Warrior("LegacyHero");
+        legacyInv.equip(armor, carrier);
+        assertSame(armor, legacyInv.getEquipped(EquipSlot.ARMOR));
+        assertTrue(armor.isEquipped());
+        assertEquals(0, legacyInv.size());
+
+        Inventory roundTripped = serializeRoundTrip(legacyInv);
+        assertEquals(20, roundTripped.getCapacity());
+        assertEquals(200, roundTripped.getGold());
+        assertEquals(0, roundTripped.size());
+        assertNotNull(roundTripped.getEquipped(EquipSlot.ARMOR));
+        assertTrue(roundTripped.getEquipped(EquipSlot.ARMOR).isEquipped());
+
+        // Format modern dengan gear +5 terpasang dan duplikat di tas
+        hero.gainXP(100);
+        inventory.addGold(2000);
+        shop.buy(shop.findById("IRON_SWORD"), hero);
+        shop.buy(shop.findById("IRON_SWORD"), hero);
+        Equipment swordEquipped = (Equipment) inventory.getItems().get(0);
+        Equipment swordBag = (Equipment) inventory.getItems().get(1);
+        inventory.equip(swordEquipped, hero);
+        for (int i = 0; i < Equipment.MAX_UPGRADE_LEVEL; i++) {
+            shop.upgradeEquipment(swordEquipped, hero);
+        }
+        Inventory modernCopy = serializeRoundTrip(inventory);
+        assertEquals(5, modernCopy.getEquipped(EquipSlot.WEAPON).getUpgradeLevel());
+        assertTrue(modernCopy.getEquipped(EquipSlot.WEAPON).isEquipped());
+        assertEquals(1, modernCopy.size());
+        assertEquals(0, ((Equipment) modernCopy.getItems().get(0)).getUpgradeLevel());
+        assertNotSame(modernCopy.getEquipped(EquipSlot.WEAPON), modernCopy.getItems().get(0));
+        assertSame(swordBag, inventory.getItems().get(0));
+
+        // Tolak stream modern dengan field equipped eksplisit null
+        Inventory nullEquipped = new Inventory();
+        setPrivateField(nullEquipped, "equipped", null);
+        assertThrows(InvalidObjectException.class, () -> serializeRoundTrip(nullEquipped));
+
+        // Tolak items null, gold negatif, kapasitas di luar batas, dan ukuran melebihi kapasitas
+        Inventory nullItems = new Inventory();
+        setPrivateField(nullItems, "items", null);
+        assertThrows(InvalidObjectException.class, () -> serializeRoundTrip(nullItems));
+
+        Inventory negativeGold = new Inventory();
+        setPrivateField(negativeGold, "gold", -5);
+        assertThrows(InvalidObjectException.class, () -> serializeRoundTrip(negativeGold));
+
+        Inventory invalidLowCap = new Inventory();
+        setPrivateField(invalidLowCap, "capacity", 19);
+        assertThrows(InvalidObjectException.class, () -> serializeRoundTrip(invalidLowCap));
+
+        Inventory invalidHighCap = new Inventory();
+        setPrivateField(invalidHighCap, "capacity", 26);
+        assertThrows(InvalidObjectException.class, () -> serializeRoundTrip(invalidHighCap));
+
+        Inventory oversized = new Inventory(25);
+        for (int i = 0; i < 21; i++) {
+            oversized.addItem(new Consumable("POT_" + i, "Potion " + i, 10, EffectType.HEAL_HP, 10));
+        }
+        setPrivateField(oversized, "capacity", 20);
+        assertThrows(InvalidObjectException.class, () -> serializeRoundTrip(oversized));
+    }
+
+    @Test
+    @DisplayName("14. Swap equipment atomik menjepit HP satu kali ke maks akhir tanpa heal")
+    void testAtomicEquipmentSwapClampsHpOnceWithoutHealing() {
+        hero.gainXP(100); // Warrior Lv2: base maxHp 140, hp 140
+        assertEquals(140, hero.getMaxHp());
+        assertEquals(140, hero.getHp());
+
+        Equipment armorA = new Equipment("LEATHER_ARMOR", "Leather Armor", 80, EquipSlot.ARMOR, 30, 0, 0);
+        Equipment armorB = new Equipment("LEATHER_ARMOR", "Leather Armor", 80, EquipSlot.ARMOR, 30, 0, 0);
+        Equipment armorPlus5 = new Equipment("LEATHER_ARMOR", "Leather Armor", 80, EquipSlot.ARMOR, 30, 0, 0);
+        for (int i = 0; i < Equipment.MAX_UPGRADE_LEVEL; i++) {
+            armorPlus5.upgrade(); // +55 HP
+        }
+        inventory.addItem(armorA);
+        inventory.addItem(armorB);
+        inventory.addItem(armorPlus5);
+
+        // Pasang armorA dan pulihkan penuh -> 170/170
+        inventory.equip(armorA, hero);
+        hero.heal(30);
+        assertEquals(170, hero.getMaxHp());
+        assertEquals(170, hero.getHp());
+
+        // Swap armor sama kuat (identik) -> tetap 170/170, tidak turun ke 140/170
+        inventory.equip(armorB, hero);
+        assertEquals(170, hero.getMaxHp());
+        assertEquals(170, hero.getHp());
+        assertSame(armorB, inventory.getEquipped(EquipSlot.ARMOR));
+        assertTrue(armorB.isEquipped());
+        assertFalse(armorA.isEquipped());
+        assertTrue(inventory.contains(armorA));
+        assertFalse(inventory.contains(armorB));
+        assertEquals(2, inventory.size());
+        assertSame(armorA, inventory.getItems().get(1));
+
+        // Swap ke armor lebih kuat (+55 HP) -> 170/195 tanpa heal
+        inventory.equip(armorPlus5, hero);
+        assertEquals(195, hero.getMaxHp());
+        assertEquals(170, hero.getHp());
+        assertSame(armorPlus5, inventory.getEquipped(EquipSlot.ARMOR));
+
+        // HP penuh 195/195 lalu swap ke lebih lemah (+30 HP) -> 170/170
+        hero.heal(25);
+        assertEquals(195, hero.getHp());
+        inventory.equip(armorA, hero);
+        assertEquals(170, hero.getMaxHp());
+        assertEquals(170, hero.getHp());
+
+        // Terluka 150/195 lalu swap ke lebih lemah (+30 HP) -> 150/170
+        inventory.equip(armorPlus5, hero);
+        hero.heal(25);
+        hero.takeDamage(45);
+        assertEquals(150, hero.getHp());
+        assertEquals(195, hero.getMaxHp());
+        inventory.equip(armorB, hero);
+        assertEquals(170, hero.getMaxHp());
+        assertEquals(150, hero.getHp());
+
+        // HP 1 pada 1/195 lalu swap ke +30 HP -> 1/170
+        inventory.equip(armorPlus5, hero);
+        hero.setHpToOne();
+        inventory.equip(armorA, hero);
+        assertEquals(170, hero.getMaxHp());
+        assertEquals(1, hero.getHp());
+
+        // Swap dengan bonus campuran (HP + ATK + INT) dan swap berulang
+        Equipment relic1 = new Equipment("REL_1", "Relic A", 100, EquipSlot.ACCESSORY, 20, 4, 3);
+        Equipment relic2 = new Equipment("REL_2", "Relic B", 100, EquipSlot.ACCESSORY, 10, 6, 1);
+        inventory.addItem(relic1);
+        inventory.addItem(relic2);
+        int baseAtk = hero.getAttack();
+        int baseInt = hero.getIntelligence();
+        inventory.equip(relic1, hero);
+        hero.heal(hero.getMaxHp());
+        assertEquals(190, hero.getMaxHp());
+        assertEquals(190, hero.getHp());
+        assertEquals(baseAtk + 4, hero.getAttack());
+        assertEquals(baseInt + 3, hero.getIntelligence());
+
+        inventory.equip(relic2, hero);
+        assertEquals(180, hero.getMaxHp());
+        assertEquals(180, hero.getHp());
+        assertEquals(baseAtk + 6, hero.getAttack());
+        assertEquals(baseInt + 1, hero.getIntelligence());
+
+        // Swap saat tas penuh 20/20 tetap berhasil tanpa melebihi kapasitas
+        while (!inventory.isFull()) {
+            inventory.addItem(new Consumable("FILL_" + inventory.size(), "Fill", 10, EffectType.HEAL_HP, 5));
+        }
+        assertTrue(inventory.isFull());
+        assertEquals(20, inventory.size());
+        inventory.equip(relic1, hero);
+        assertEquals(20, inventory.size());
+        assertSame(relic1, inventory.getEquipped(EquipSlot.ACCESSORY));
+        assertTrue(inventory.contains(relic2));
+        assertEquals(190, hero.getMaxHp());
+        assertEquals(180, hero.getHp()); // tidak heal saat naik ke 190
+    }
+
+    private static Inventory serializeRoundTrip(Inventory source) throws Exception {
+        ByteArrayOutputStream baos = new ByteArrayOutputStream();
+        try (ObjectOutputStream oos = new ObjectOutputStream(baos)) {
+            oos.writeObject(source);
+        }
+        try (ObjectInputStream ois = new ObjectInputStream(new ByteArrayInputStream(baos.toByteArray()))) {
+            return (Inventory) ois.readObject();
+        }
+    }
+
+    private static void setPrivateField(Object target, String fieldName, Object value) throws Exception {
+        Field field = target.getClass().getDeclaredField(fieldName);
+        field.setAccessible(true);
+        field.set(target, value);
     }
 }

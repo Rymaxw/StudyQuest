@@ -80,6 +80,17 @@ public final class ShopPanel implements Panel {
         tabs.setId("shop-tabs");
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
         tabs.getTabs().addAll(buildBuyTab(), buildSellTab(), buildServicesTab());
+        tabs.getSelectionModel().selectedItemProperty().addListener((obs, oldTab, newTab) -> {
+            if (!syncingLists) {
+                syncingLists = true;
+                try {
+                    sellList.getSelectionModel().clearSelection();
+                } finally {
+                    syncingLists = false;
+                }
+                updateSellAction();
+            }
+        });
         VBox.setVgrow(tabs, Priority.ALWAYS);
 
         statusLabel.setId("shop-status");
@@ -99,6 +110,7 @@ public final class ShopPanel implements Panel {
         filterBar.setAlignment(Pos.CENTER_LEFT);
 
         catalogList.setId("shop-catalog-list");
+        catalogList.setMinHeight(0);
         catalogList.setAccessibleText("Daftar katalog item toko");
         Label catalogEmpty = new Label("Tidak ada item pada kategori ini.");
         catalogEmpty.getStyleClass().add("empty-state");
@@ -140,13 +152,14 @@ public final class ShopPanel implements Panel {
                 return;
             }
             activeBuyFilter = filterValue;
-            refreshView(-1, -1, -1);
+            refreshView(-1, -1);
         });
         return button;
     }
 
     private Tab buildSellTab() {
         sellList.setId("shop-sell-list");
+        sellList.setMinHeight(0);
         sellList.setAccessibleText("Daftar item milik karakter yang dapat dijual");
         Label sellEmpty = new Label(
                 "Belum ada item untuk dijual. Beli item di tab Beli atau selesaikan quest untuk mendapat reward.");
@@ -203,6 +216,7 @@ public final class ShopPanel implements Panel {
         upgradeHeading.getStyleClass().add("section-title");
 
         upgradeList.setId("shop-upgrade-list");
+        upgradeList.setMinHeight(0);
         upgradeList.setAccessibleText("Daftar equipment milik karakter untuk di-upgrade");
         Label upgradeEmpty = new Label(
                 "Belum ada equipment untuk di-upgrade. Beli equipment di tab Beli terlebih dahulu.");
@@ -243,19 +257,23 @@ public final class ShopPanel implements Panel {
     @Override
     public void refresh() {
         clearStatus();
-        refreshView(-1, -1, -1);
+        refreshView(-1, -1);
     }
 
-    private void refreshView(int preferredBuyIndex, int preferredSellIndex, int preferredUpgradeIndex) {
+    private void refreshView(int preferredBuyIndex, int preferredUpgradeIndex) {
         GameState state = controller.getState();
         Character character = state != null ? state.getUser().getCharacter() : null;
         if (character == null) {
             summaryLabel.setText("Gold: 0  |  Tas: 0/20  |  Lv 1");
             syncingLists = true;
-            catalogList.getItems().clear();
-            sellList.getItems().clear();
-            upgradeList.getItems().clear();
-            syncingLists = false;
+            try {
+                catalogList.getItems().clear();
+                sellList.getItems().clear();
+                sellList.getSelectionModel().clearSelection();
+                upgradeList.getItems().clear();
+            } finally {
+                syncingLists = false;
+            }
             updateBuyAction();
             updateSellAction();
             updateServicesSection(null);
@@ -273,17 +291,19 @@ public final class ShopPanel implements Panel {
         List<OwnedEquipmentEntry> ownedEquipment = collectOwnedEquipment(inv);
 
         int prevBuy = catalogList.getSelectionModel().getSelectedIndex();
-        int prevSell = sellList.getSelectionModel().getSelectedIndex();
         int prevUpgrade = upgradeList.getSelectionModel().getSelectedIndex();
 
         syncingLists = true;
-        catalogList.getItems().setAll(catalogItems);
-        selectIndexBounded(catalogList, preferredBuyIndex >= 0 ? preferredBuyIndex : prevBuy);
-        sellList.getItems().setAll(ownedItems);
-        selectIndexBounded(sellList, preferredSellIndex >= 0 ? preferredSellIndex : prevSell);
-        upgradeList.getItems().setAll(ownedEquipment);
-        selectIndexBounded(upgradeList, preferredUpgradeIndex >= 0 ? preferredUpgradeIndex : prevUpgrade);
-        syncingLists = false;
+        try {
+            catalogList.getItems().setAll(catalogItems);
+            selectIndexBounded(catalogList, preferredBuyIndex >= 0 ? preferredBuyIndex : prevBuy);
+            sellList.getItems().setAll(ownedItems);
+            sellList.getSelectionModel().clearSelection();
+            upgradeList.getItems().setAll(ownedEquipment);
+            selectIndexBounded(upgradeList, preferredUpgradeIndex >= 0 ? preferredUpgradeIndex : prevUpgrade);
+        } finally {
+            syncingLists = false;
+        }
 
         updateBuyAction();
         updateSellAction();
@@ -453,21 +473,27 @@ public final class ShopPanel implements Panel {
         }
         try {
             controller.buyItem(selected.getId());
-            refreshView(selectedIndex, -1, -1);
+            refreshView(selectedIndex, -1);
             setOkStatus(selected.getName() + " berhasil dibeli seharga " + selected.getPrice() + " Gold.");
         } catch (RuntimeException exception) {
-            refreshView(selectedIndex, -1, -1);
+            refreshView(selectedIndex, -1);
             setErrorStatus(exception.getMessage());
         }
     }
 
     private void handleSell() {
-        int selectedIndex = sellList.getSelectionModel().getSelectedIndex();
+        Character character = activeCharacter();
         OwnedItemEntry entry = selectedFrom(sellList);
-        if (entry == null) {
+        if (character == null || entry == null) {
             return;
         }
         Item target = entry.item();
+        Inventory inv = character.getInventory();
+        if (!isOwnedByIdentity(inv, target, entry.equipped())) {
+            refreshView(-1, -1);
+            setErrorStatus("Item yang dipilih sudah tidak tersedia untuk dijual.");
+            return;
+        }
         if (entry.equipped() && target instanceof Equipment eq) {
             if (!confirmSellEquipped(eq)) {
                 return;
@@ -476,12 +502,19 @@ public final class ShopPanel implements Panel {
         String displayName = InventoryPanel.formatItemDisplayName(target);
         try {
             int earned = controller.sellItem(target);
-            refreshView(-1, selectedIndex, -1);
+            refreshView(-1, -1);
             setOkStatus(displayName + " terjual seharga +" + earned + " Gold.");
         } catch (RuntimeException exception) {
-            refreshView(-1, selectedIndex, -1);
+            refreshView(-1, -1);
             setErrorStatus(exception.getMessage());
         }
+    }
+
+    private static boolean isOwnedByIdentity(Inventory inv, Item target, boolean expectedEquipped) {
+        if (expectedEquipped) {
+            return target instanceof Equipment eq && inv.getEquipped(eq.getSlot()) == eq;
+        }
+        return inv.contains(target);
     }
 
     private boolean confirmSellEquipped(Equipment eq) {
@@ -506,11 +539,11 @@ public final class ShopPanel implements Panel {
         try {
             controller.buyBagExpansion();
             Character after = activeCharacter();
-            refreshView(-1, -1, -1);
+            refreshView(-1, -1);
             setOkStatus("Kapasitas tas bertambah menjadi " + after.getInventory().getCapacity()
                     + "/" + Inventory.MAX_CAPACITY + " slot.");
         } catch (RuntimeException exception) {
-            refreshView(-1, -1, -1);
+            refreshView(-1, -1);
             setErrorStatus(exception.getMessage());
         }
     }
@@ -526,11 +559,11 @@ public final class ShopPanel implements Panel {
         int nextLevel = target.getUpgradeLevel() + 1;
         try {
             controller.upgradeEquipment(target);
-            refreshView(-1, -1, selectedIndex);
+            refreshView(-1, selectedIndex);
             String extra = entry.equipped() ? " Stat karakter ikut diperbarui." : "";
             setOkStatus(baseName + " berhasil di-upgrade ke +" + nextLevel + "." + extra);
         } catch (RuntimeException exception) {
-            refreshView(-1, -1, selectedIndex);
+            refreshView(-1, selectedIndex);
             setErrorStatus(exception.getMessage());
         }
     }

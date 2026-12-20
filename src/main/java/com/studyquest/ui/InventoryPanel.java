@@ -20,6 +20,7 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.input.KeyCode;
@@ -37,7 +38,7 @@ public final class InventoryPanel implements Panel {
 
     private final GameController controller;
     private final StackPane view = new StackPane();
-    private final VBox sheet = new VBox(12);
+    private final VBox sheet = new VBox(8);
     private final Label goldCapacityLabel = new Label();
     private final Label statsLabel = new Label();
     private final Label statusLabel = new Label();
@@ -61,6 +62,7 @@ public final class InventoryPanel implements Panel {
         view.getStyleClass().add("item-panel");
         sheet.getStyleClass().add("paper");
         sheet.setMaxWidth(1160);
+        sheet.setMinHeight(0);
 
         goldCapacityLabel.setId("inventory-gold-capacity");
         goldCapacityLabel.getStyleClass().add("summary-accent");
@@ -102,6 +104,7 @@ public final class InventoryPanel implements Panel {
         filterRow.setAlignment(Pos.CENTER_LEFT);
 
         bagList.setId("inventory-list");
+        bagList.setMinHeight(0);
         bagList.setAccessibleText("Daftar item di dalam tas");
         emptyLabel.setId("inventory-empty");
         emptyLabel.getStyleClass().add("empty-state");
@@ -122,9 +125,10 @@ public final class InventoryPanel implements Panel {
         });
         VBox.setVgrow(bagList, Priority.ALWAYS);
 
-        VBox column = new VBox(10, bagTitle, filterRow, bagList);
+        VBox column = new VBox(8, bagTitle, filterRow, bagList);
         HBox.setHgrow(column, Priority.ALWAYS);
         column.setPrefWidth(560);
+        column.setMinHeight(0);
         return column;
     }
 
@@ -149,7 +153,7 @@ public final class InventoryPanel implements Panel {
         Label slotsTitle = new Label("Equipment Terpasang");
         slotsTitle.getStyleClass().add("section-title");
 
-        VBox slotsBox = new VBox(8);
+        VBox slotsBox = new VBox(6);
         for (EquipSlot slot : EquipSlot.values()) {
             SlotCard card = new SlotCard(slot);
             slotCards.put(slot, card);
@@ -176,17 +180,28 @@ public final class InventoryPanel implements Panel {
         actionNote.setWrapText(true);
         actionNote.setMinHeight(Region.USE_PREF_SIZE);
 
+        VBox detailInfo = new VBox(4, detailTitle, detailMeta, detailDesc, actionNote);
+        ScrollPane detailScroll = new ScrollPane(detailInfo);
+        detailScroll.setFitToWidth(true);
+        detailScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
+        detailScroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
+        detailScroll.setMinHeight(0);
+        detailScroll.setStyle("-fx-background-color: transparent; -fx-background: transparent; -fx-padding: 0;");
+        VBox.setVgrow(detailScroll, Priority.ALWAYS);
+
         primaryAction.setId("inventory-primary-action");
         primaryAction.setMaxWidth(Double.MAX_VALUE);
         primaryAction.setOnAction(event -> handlePrimaryAction());
 
-        VBox detailPane = new VBox(6, detailTitle, detailMeta, detailDesc, actionNote, primaryAction);
+        VBox detailPane = new VBox(6, detailScroll, primaryAction);
         detailPane.getStyleClass().add("detail-pane");
+        detailPane.setMinHeight(0);
         VBox.setVgrow(detailPane, Priority.ALWAYS);
 
-        VBox column = new VBox(10, slotsTitle, slotsBox, detailHeading, detailPane);
+        VBox column = new VBox(6, slotsTitle, slotsBox, detailHeading, detailPane);
         column.setPrefWidth(490);
         column.setMinWidth(450);
+        column.setMinHeight(0);
         return column;
     }
 
@@ -211,7 +226,7 @@ public final class InventoryPanel implements Panel {
             syncingSelection = false;
             selectedEquippedSlot = null;
             for (SlotCard card : slotCards.values()) {
-                card.update(null, false);
+                card.update(null, false, false);
             }
             updateDetailPane();
             return;
@@ -253,8 +268,9 @@ public final class InventoryPanel implements Panel {
         }
         syncingSelection = false;
 
+        boolean bagFull = inv.isFull();
         for (EquipSlot slot : EquipSlot.values()) {
-            slotCards.get(slot).update(inv.getEquipped(slot), selectedEquippedSlot == slot);
+            slotCards.get(slot).update(inv.getEquipped(slot), selectedEquippedSlot == slot, bagFull);
         }
         updateDetailPane();
     }
@@ -282,9 +298,10 @@ public final class InventoryPanel implements Panel {
     private void refreshSlotHighlights() {
         Character character = activeCharacter();
         Inventory inv = character != null ? character.getInventory() : null;
+        boolean bagFull = inv != null && inv.isFull();
         for (EquipSlot slot : EquipSlot.values()) {
             Equipment eq = inv != null ? inv.getEquipped(slot) : null;
-            slotCards.get(slot).update(eq, selectedEquippedSlot == slot);
+            slotCards.get(slot).update(eq, selectedEquippedSlot == slot, bagFull);
         }
     }
 
@@ -325,7 +342,11 @@ public final class InventoryPanel implements Panel {
         detailTitle.setText(formatItemDisplayName(item));
         detailMeta.setText(formatItemTypeLabel(item) + "  |  " + item.getRarity().getLabel()
                 + "  |  Min Lv " + item.getMinLevel() + "  |  Di dalam tas");
-        detailDesc.setText(item.getDescription().isBlank() ? formatItemEffect(item) : item.getDescription());
+        if (item instanceof Equipment equipment) {
+            detailDesc.setText(equipment.getSlot().getLabel() + " (" + formatEquipmentBonuses(equipment) + ")");
+        } else {
+            detailDesc.setText(item.getDescription().isBlank() ? formatItemEffect(item) : item.getDescription());
+        }
 
         if (item instanceof Consumable consumable) {
             primaryAction.setText("Pakai item");
@@ -638,7 +659,7 @@ public final class InventoryPanel implements Panel {
             });
         }
 
-        private void update(Equipment equipment, boolean selected) {
+        private void update(Equipment equipment, boolean selected, boolean bagFull) {
             root.getStyleClass().remove("slot-card-selected");
             if (selected) {
                 root.getStyleClass().add("slot-card-selected");
@@ -653,7 +674,7 @@ public final class InventoryPanel implements Panel {
                 String bonus = formatEquipmentBonuses(equipment);
                 itemLabel.setText(display);
                 bonusLabel.setText(bonus);
-                unequipBtn.setDisable(false);
+                unequipBtn.setDisable(bagFull);
                 root.setAccessibleText("Slot " + slot.getLabel() + ": " + display + ", " + bonus);
             }
         }

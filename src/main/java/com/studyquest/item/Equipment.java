@@ -94,6 +94,40 @@ public class Equipment extends Item implements Usable {
         }
     }
 
+    void replaceEquipped(Equipment old, Character c) {
+        if (old == null || c == null) {
+            throw new IllegalArgumentException("Equipment lama dan karakter wajib diisi.");
+        }
+        if (!old.equipped || this.equipped || old.slot != this.slot) {
+            throw new IllegalStateException("Status pemasangan equipment tidak valid untuk pertukaran.");
+        }
+        int deltaHp = Math.subtractExact(this.bonusHp, old.bonusHp);
+        int deltaAtk = Math.subtractExact(this.bonusAtk, old.bonusAtk);
+        int deltaInt = Math.subtractExact(this.bonusInt, old.bonusInt);
+
+        if (Math.addExact(c.getMaxHp(), deltaHp) < 1) {
+            throw new IllegalArgumentException("Stat HP tidak boleh di bawah batas minimum.");
+        }
+        if (Math.addExact(c.getAttack(), deltaAtk) < 0) {
+            throw new IllegalArgumentException("Stat ATK tidak boleh di bawah batas minimum.");
+        }
+        if (Math.addExact(c.getIntelligence(), deltaInt) < 0) {
+            throw new IllegalArgumentException("Stat INT tidak boleh di bawah batas minimum.");
+        }
+
+        if (deltaHp != 0) {
+            c.modifyStat(StatType.HP, deltaHp);
+        }
+        if (deltaAtk != 0) {
+            c.modifyStat(StatType.ATK, deltaAtk);
+        }
+        if (deltaInt != 0) {
+            c.modifyStat(StatType.INT, deltaInt);
+        }
+        old.equipped = false;
+        this.equipped = true;
+    }
+
     /**
      * Menaikkan level tempa equipment sebesar 1 (maksimal +5).
      * Bonus ATK/INT yang tidak nol bertambah +1 dan bonus HP yang tidak nol bertambah +5.
