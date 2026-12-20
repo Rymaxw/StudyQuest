@@ -80,7 +80,11 @@ class ModuleOneUiTest {
         click(root,"hub-profile"); assertTrue(text(root,"profile-detail").contains("Fireball"));
         click(root,"profile-back"); assertEquals("S04",fx(router::getCurrentScreen));
         dismissInformationAfterClick(root,"hub-save");
-        dismissInformationAfterClick(root,"object-S05");
+        click(root,"object-S05");
+        assertEquals("S05",fx(router::getCurrentScreen));
+        click(root,"quest-back");
+        assertEquals("S04",fx(router::getCurrentScreen));
+        dismissInformationAfterClick(root,"object-S08");
         assertEquals("S04",fx(router::getCurrentScreen));
         fx(()->{root.applyCss();root.layout(); return null;});
         assertTrue(fx(()->root.lookup("#hub-room").getBoundsInParent().getMaxX()<=1280));
