@@ -20,6 +20,7 @@ public abstract class Monster {
     private int hp;
     private final int attack;
     private final Reward reward;
+    private int level = 1;
     private int monsterTurns;
     private String lastActionName = "Serangan";
 
@@ -90,9 +91,17 @@ public abstract class Monster {
     }
 
     public String getName() { return name; }
+    public int getLevel() { return level; }
     public int getHp() { return hp; }
     public int getMaxHp() { return maxHp; }
     public int getAttack() { return attack; }
+
+    void setLevel(int level) {
+        if (level < 1) {
+            throw new IllegalArgumentException("Level monster minimal 1.");
+        }
+        this.level = level;
+    }
 
     /** Nama aksi yang dipilih pada giliran terakhir, untuk log pertarungan. */
     public final String getLastActionName() {

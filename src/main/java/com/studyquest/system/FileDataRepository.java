@@ -1,9 +1,11 @@
 package com.studyquest.system;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.ObjectInputFilter;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
+import java.io.OutputStream;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -27,7 +29,8 @@ public final class FileDataRepository implements DataRepository {
         Path backupPath = path(username, ".dat.bak");
         Files.createDirectories(directory);
         try {
-            try (ObjectOutputStream output = new ObjectOutputStream(Files.newOutputStream(temporaryPath))) {
+            try (OutputStream rawOutput = Files.newOutputStream(temporaryPath);
+                    ObjectOutputStream output = new ObjectOutputStream(rawOutput)) {
                 output.writeObject(state);
             }
             if (Files.exists(dataPath) && isValidSave(dataPath, username)) {
@@ -83,7 +86,8 @@ public final class FileDataRepository implements DataRepository {
     }
 
     private GameState read(Path path, String username) throws IOException {
-        try (ObjectInputStream input = new ObjectInputStream(Files.newInputStream(path))) {
+        try (InputStream rawInput = Files.newInputStream(path);
+                ObjectInputStream input = new ObjectInputStream(rawInput)) {
             input.setObjectInputFilter(ObjectInputFilter.Config.createFilter(
                     "maxdepth=64;maxrefs=100000;maxbytes=10485760;com.studyquest.**;java.base/*;!*"));
             Object value = input.readObject();

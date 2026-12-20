@@ -17,7 +17,7 @@ public abstract class Quest implements Serializable {
     public static final int LATE_MAX_DAYS = 3;
     public static final int FAILED_XP_PENALTY = 10;
 
-    private final int id;
+    private int id;
     private String title;
     private String description;
     private LocalDate deadline;
@@ -138,6 +138,16 @@ public abstract class Quest implements Serializable {
 
     public int getId() {
         return id;
+    }
+
+    void assignId(int newId) {
+        if (this.id != 0) {
+            throw new IllegalStateException("ID quest sudah ditetapkan.");
+        }
+        if (newId <= 0) {
+            throw new IllegalArgumentException("ID quest harus lebih dari 0.");
+        }
+        this.id = newId;
     }
 
     public String getTitle() {

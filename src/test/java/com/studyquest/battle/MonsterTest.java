@@ -113,6 +113,12 @@ class MonsterTest {
         }
     }
 
+    @Test
+    void monsterStoresFactoryLevel() {
+        Monster goblin = MonsterFactory.createWeakened(MonsterType.GOBLIN, 4, 0.5);
+        assertEquals(4, goblin.getLevel());
+    }
+
     private static final class FixedRandom extends Random {
         private static final long serialVersionUID = 1L;
         private final double value;

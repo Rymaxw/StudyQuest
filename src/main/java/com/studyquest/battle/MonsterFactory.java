@@ -43,11 +43,13 @@ public final class MonsterFactory {
                 scaled(type.getBaseXpReward(), scale),
                 scaled(type.getBaseGoldReward(), scale),
                 createDrop(type));
-        return switch (type) {
+        Monster monster = switch (type) {
             case SLIME -> new Slime(maxHp, attack, reward);
             case GOBLIN -> new Goblin(maxHp, attack, random, reward);
             case DRAGON -> new Dragon(maxHp, attack, reward);
         };
+        monster.setLevel(level);
+        return monster;
     }
 
     /**
