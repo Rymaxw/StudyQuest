@@ -1,6 +1,10 @@
 package com.studyquest.item;
 
 import com.studyquest.character.Character;
+import java.io.IOException;
+import java.io.InvalidObjectException;
+import java.io.ObjectInputStream;
+import java.io.Serial;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -17,8 +21,8 @@ public final class Inventory implements Serializable {
     public static final int INITIAL_CAPACITY = 20;
     public static final int MAX_CAPACITY = 25;
 
-    private final List<Item> items;
-    private final Map<EquipSlot, Equipment> equipped;
+    private List<Item> items;
+    private Map<EquipSlot, Equipment> equipped;
     private int gold;
     private int capacity;
 
@@ -128,16 +132,17 @@ public final class Inventory implements Serializable {
         int afterUnequipInt = character.getIntelligence();
         if (old != null) {
             old.validateBonuses(character, -1);
-            afterUnequipHp -= old.getBonusHp();
-            afterUnequipAtk -= old.getBonusAtk();
-            afterUnequipInt -= old.getBonusInt();
+            afterUnequipHp = Math.subtractExact(afterUnequipHp, old.getBonusHp());
+            afterUnequipAtk = Math.subtractExact(afterUnequipAtk, old.getBonusAtk());
+            afterUnequipInt = Math.subtractExact(afterUnequipInt, old.getBonusInt());
         }
         equipment.validateBonusesAgainst(afterUnequipHp, afterUnequipAtk, afterUnequipInt, 1);
 
         if (old != null) {
-            old.unequip(character);
+            equipment.replaceEquipped(old, character);
+        } else {
+            equipment.equip(character);
         }
-        equipment.equip(character);
 
         removeExactReference(equipment);
         if (old != null) {
@@ -301,5 +306,53 @@ public final class Inventory implements Serializable {
         if (amount < 0) {
             throw new IllegalArgumentException("Jumlah tidak boleh negatif.");
         }
+    }
+
+    @Serial
+    private void readObject(ObjectInputStream in) throws IOException, ClassNotFoundException {
+        ObjectInputStream.GetField fields = in.readFields();
+        int readCapacity = fields.get("capacity", 0);
+        if (readCapacity < INITIAL_CAPACITY || readCapacity > MAX_CAPACITY) {
+            throw new InvalidObjectException("Kapasitas inventory tidak valid: " + readCapacity);
+        }
+        int readGold = fields.get("gold", -1);
+        if (readGold < 0) {
+            throw new InvalidObjectException("Saldo gold inventory tidak valid: " + readGold);
+        }
+        Object rawItems = fields.get("items", null);
+        if (!(rawItems instanceof List<?> rawList)) {
+            throw new InvalidObjectException("Daftar item inventory tidak valid.");
+        }
+        if (rawList.size() > readCapacity) {
+            throw new InvalidObjectException("Jumlah item melebihi kapasitas inventory.");
+        }
+        List<Item> restoredItems = new ArrayList<>(rawList.size());
+        for (Object element : rawList) {
+            if (!(element instanceof Item item)) {
+                throw new InvalidObjectException("Elemen daftar item inventory tidak valid.");
+            }
+            restoredItems.add(item);
+        }
+
+        EnumMap<EquipSlot, Equipment> restoredEquipped = new EnumMap<>(EquipSlot.class);
+        if (!fields.defaulted("equipped")) {
+            Object rawEquipped = fields.get("equipped", null);
+            if (!(rawEquipped instanceof Map<?, ?> rawMap)) {
+                throw new InvalidObjectException("Map equipment terpasang tidak valid.");
+            }
+            for (Map.Entry<?, ?> entry : rawMap.entrySet()) {
+                if (!(entry.getKey() instanceof EquipSlot slot)
+                        || !(entry.getValue() instanceof Equipment eq)
+                        || eq.getSlot() != slot) {
+                    throw new InvalidObjectException("Entri equipment terpasang tidak valid.");
+                }
+                restoredEquipped.put(slot, eq);
+            }
+        }
+
+        this.items = restoredItems;
+        this.equipped = restoredEquipped;
+        this.gold = readGold;
+        this.capacity = readCapacity;
     }
 }

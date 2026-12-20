@@ -39,6 +39,8 @@ public final class Router {
         questDetailPanel = new QuestDetailPanel(controller, this);
         panels.put("S05", new QuestBoardPanel(controller, this, questDetailPanel));
         panels.put("S06", questDetailPanel);
+        panels.put("S08", new InventoryPanel(controller, this));
+        panels.put("S09", new ShopPanel(controller, this));
         battlePanel = new BattlePanel(controller, this);
         panels.put("S10", battlePanel);
         panels.put("S11", new AchievementPanel(controller, this));
