@@ -82,7 +82,7 @@ public final class HubView implements Panel {
         view.getChildren().addAll(UiSupport.title("Markas StudyQuest"), new HBox(22, hud, profile, save, logout), room,
                 interaction,
                 new Label("WASD / panah: berjalan • E: interaksi • Tab lalu Enter: akses objek tanpa berjalan"),
-                new Label("Draf visual: P dan objek berlabel adalah placeholder, bukan aset pixel final. Panel S05–S12 belum diintegrasikan."));
+                new Label("Draf visual: P dan objek berlabel adalah placeholder, bukan aset pixel final."));
         view.addEventFilter(KeyEvent.KEY_PRESSED, this::handleKeyPressed);
         view.addEventFilter(KeyEvent.KEY_RELEASED, event -> keys.remove(event.getCode()));
         stage.focusedProperty().addListener((observable, wasFocused, focused) -> {
