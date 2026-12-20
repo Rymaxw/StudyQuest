@@ -319,3 +319,40 @@
     -fx-background-color: -theme-paper;
     -fx-padding: 12 0 0 0;
 }
+
+/* S10 Gerbang Battle: kartu kombatan, log pertarungan, dan aksi mengikuti kertas tema. */
+.battle-panel { -fx-padding: 20 32; }
+.battle-panel .paper { -fx-padding: 12; -fx-background-radius: 4; -fx-border-radius: 4; }
+.battle-panel .progress-bar {
+    -fx-accent: -theme-teal;
+    -fx-background-color: #eee2cb;
+    -fx-border-color: -theme-border;
+    -fx-border-width: 1;
+}
+.battle-panel .progress-bar#battle-monster-hp { -fx-accent: #a04b17; }
+.battle-panel .list-view {
+    -fx-background-color: -theme-paper;
+    -fx-border-color: -theme-border;
+    -fx-font-size: 13px;
+}
+.battle-panel .list-view .list-cell {
+    -fx-background-color: -theme-paper;
+    -fx-text-fill: -theme-ink;
+    -fx-padding: 4 10;
+}
+.battle-panel .list-view .list-cell:filled:odd { -fx-background-color: #f6ecd8; }
+.battle-panel .combo-box {
+    -fx-background-color: #ffffff;
+    -fx-border-color: -theme-wood;
+    -fx-border-width: 1;
+    -fx-min-height: 44;
+}
+.battle-panel .status {
+    -fx-text-fill: -theme-focus;
+    -fx-font-weight: bold;
+    -fx-wrap-text: true;
+}
+.battle-panel .scroll-pane, .battle-panel .scroll-pane > .viewport {
+    -fx-background-color: -theme-paper;
+    -fx-padding: 0;
+}
