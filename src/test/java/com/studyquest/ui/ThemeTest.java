@@ -33,4 +33,21 @@ class ThemeTest {
         assertTrue(contrast("#6c5037","#ffffff")>=3);
         assertTrue(contrast("#a04b17","#eee2cb")>=3);
     }
+    @Test void battlePanelUsesItsOwnStyleClassAndStylesheetRules() throws Exception {
+        String css;
+        try(var in=getClass().getResourceAsStream("/styles/theme.css")) { css=new String(in.readAllBytes(),java.nio.charset.StandardCharsets.UTF_8); }
+        assertTrue(css.contains(".battle-panel .list-view"),"Aturan S10 harus ada di stylesheet");
+        assertTrue(css.contains(".battle-panel .status"),"Aturan status S10 harus ada di stylesheet");
+        String panel;
+        try(var in=getClass().getResourceAsStream("/com/studyquest/ui/BattlePanel.class")) {
+            assertNotNull(in,"BattlePanel harus terkompilasi");
+        }
+        // Root S10 wajib memakai style class 'battle-panel' agar aturan di atas benar-benar terpasang.
+        java.nio.file.Path source=java.nio.file.Path.of("src/main/java/com/studyquest/ui/BattlePanel.java");
+        if(java.nio.file.Files.exists(source)) {
+            panel=java.nio.file.Files.readString(source);
+            assertTrue(panel.contains("getStyleClass().add(\"battle-panel\")"),
+                    "BattlePanel harus menambahkan style class battle-panel, bukan hanya id");
+        }
+    }
 }
