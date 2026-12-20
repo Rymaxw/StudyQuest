@@ -1,17 +1,19 @@
 package com.studyquest.ui;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import com.studyquest.battle.BattleAction;
 import com.studyquest.battle.BattleEngine;
 import com.studyquest.battle.BattleState;
 import com.studyquest.battle.Monster;
-import com.studyquest.battle.MonsterType;
 import com.studyquest.character.Character;
 import com.studyquest.character.Skill;
 import com.studyquest.item.Consumable;
 import com.studyquest.item.InventoryFullException;
 import com.studyquest.item.Item;
+import com.studyquest.quest.BossQuest;
+import com.studyquest.quest.Quest;
 import com.studyquest.quest.Reward;
 import com.studyquest.system.GameController;
 import com.studyquest.system.GameState;
@@ -25,6 +27,7 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
 import javafx.scene.control.ProgressBar;
+import javafx.scene.control.ScrollPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -32,6 +35,8 @@ import javafx.scene.layout.VBox;
 
 /** Panel S10: Gerbang Battle, pertarungan bergiliran, dan klaim reward boss. */
 public final class BattlePanel implements Panel {
+    private static final int MAX_WEAKENING_PERCENT = 40;
+
     private final GameController controller;
     private final Router router;
     private final VBox root = new VBox(14);
@@ -40,6 +45,8 @@ public final class BattlePanel implements Panel {
     private BattleEngine battle;
     private int questId = -1;
     private boolean claimed;
+    private Integer pendingLaunchQuestId;
+    private boolean returnToQuestDetail;
 
     public BattlePanel(GameController controller, Router router) {
         this.controller = controller;
@@ -48,6 +55,26 @@ public final class BattlePanel implements Panel {
         root.setPadding(new Insets(24));
         root.setSpacing(14);
         status.getStyleClass().add("status");
+    }
+
+    /** Menyiapkan peluncuran satu kali untuk ID BossQuest tertentu dari S06. */
+    void prepareBossLaunch(int questId, boolean returnToDetail) {
+        this.pendingLaunchQuestId = questId;
+        this.returnToQuestDetail = returnToDetail;
+    }
+
+    /** Membuang pilihan sementara dan hasil battle selesai saat meninggalkan S10, kecuali kemenangan belum tersimpan. */
+    void clearTransientSelection() {
+        this.pendingLaunchQuestId = null;
+        if (controller.isBattleVictorySavePending()) {
+            return;
+        }
+        if (battle == null || battle.getState().isFinished()) {
+            battle = null;
+            questId = -1;
+            claimed = false;
+            returnToQuestDetail = false;
+        }
     }
 
     @Override
@@ -59,17 +86,48 @@ public final class BattlePanel implements Panel {
     public void refresh() {
         syncSession();
         status.setText("");
+        if (controller.isBattleVictorySavePending()) {
+            pendingLaunchQuestId = null;
+            render();
+            return;
+        }
+        if (pendingLaunchQuestId != null) {
+            int targetQuestId = pendingLaunchQuestId;
+            pendingLaunchQuestId = null;
+            startBattle(targetQuestId, returnToQuestDetail);
+            return;
+        }
         render();
     }
 
     private void syncSession() {
         GameState current = controller.getState();
-        if (current != boundState || current == null) {
-            boundState = current;
+        if (current == null) {
+            boundState = null;
             battle = null;
             questId = -1;
             claimed = false;
+            pendingLaunchQuestId = null;
+            returnToQuestDetail = false;
+            return;
         }
+        boolean switchedUser = boundState != null
+                && !boundState.getUser().getUsername().equals(current.getUser().getUsername());
+        boolean battleDetached = battle != null && controller.getActiveBattle() != battle;
+        if (switchedUser || battleDetached) {
+            battle = null;
+            questId = -1;
+            claimed = false;
+            if (pendingLaunchQuestId == null) {
+                returnToQuestDetail = false;
+            }
+        }
+        if (controller.isBattleVictorySavePending() && controller.getActiveBattle() != null) {
+            battle = controller.getActiveBattle();
+            questId = controller.getActiveQuestId();
+            claimed = false;
+        }
+        boundState = current;
     }
 
     private void render() {
@@ -86,26 +144,57 @@ public final class BattlePanel implements Panel {
     }
 
     private void renderBossSelection() {
-        Label intro = new Label("Pilih bos untuk memulai pertarungan. "
-                + "Sub-tugas yang sudah dicentang akan melemahkan bos hingga 40%.");
-        HBox choices = new HBox(12);
-        for (MonsterType type : MonsterType.values()) {
-            choices.getChildren().add(UiSupport.button(
-                    type.getDisplayName(), "battle-start-" + type.name().toLowerCase(), () -> startBattle(type)));
+        Label intro = new Label("Pilih Boss Quest yang belum dikalahkan untuk memulai pertarungan. "
+                + "Sub-tugas yang sudah dicentang melemahkan HP bos hingga 40%.");
+        intro.setWrapText(true);
+
+        List<BossQuest> availableBosses = new ArrayList<>();
+        if (controller.getState() != null) {
+            for (Quest quest : controller.getQuests()) {
+                if (quest instanceof BossQuest boss && !boss.isBossDefeated()) {
+                    availableBosses.add(boss);
+                }
+            }
         }
-        Label note = new Label("Integrasi quest Modul 2 belum tersedia di branch ini: "
-                + "pilihan bos memakai id uji 0 sampai 2 dengan pelemahan 0.");
-        root.getChildren().addAll(intro, choices, note,
+
+        if (availableBosses.isEmpty()) {
+            Label empty = new Label("Belum ada Boss Quest yang siap dilawan. "
+                    + "Buat Boss Quest baru di Papan Quest terlebih dahulu.");
+            empty.setId("battle-empty");
+            empty.setWrapText(true);
+            root.getChildren().addAll(intro, empty,
+                    UiSupport.button("Kembali ke markas", "battle-back", router::backToHub));
+            return;
+        }
+
+        VBox choices = new VBox(10);
+        for (BossQuest boss : availableBosses) {
+            int weakenPercent = (int) Math.round(boss.getSubTaskProgress() * MAX_WEAKENING_PERCENT);
+            String label = "#" + boss.getId() + " — " + boss.getTitle()
+                    + " (" + boss.getBossType().getDisplayName()
+                    + ", melemah " + weakenPercent + "%)";
+            choices.getChildren().add(UiSupport.button(
+                    label, "battle-start-quest-" + boss.getId(), () -> startBattle(boss.getId(), false)));
+        }
+        ScrollPane scroll = new ScrollPane(choices);
+        scroll.setFitToWidth(true);
+        VBox.setVgrow(scroll, Priority.ALWAYS);
+
+        root.getChildren().addAll(intro, scroll,
                 UiSupport.button("Kembali ke markas", "battle-back", router::backToHub));
     }
 
-    private void startBattle(MonsterType type) {
+    private void startBattle(int targetQuestId, boolean fromDetail) {
         try {
             boundState = controller.getState();
-            battle = controller.startBossBattle(type.ordinal());
-            questId = type.ordinal();
+            battle = controller.startBossBattle(targetQuestId);
+            questId = targetQuestId;
             claimed = false;
+            returnToQuestDetail = fromDetail;
         } catch (RuntimeException exception) {
+            battle = null;
+            questId = -1;
+            returnToQuestDetail = false;
             status.setText(exception.getMessage());
         }
         render();
@@ -224,16 +313,27 @@ public final class BattlePanel implements Panel {
         Alert confirm = new Alert(Alert.AlertType.CONFIRMATION,
                 "Yakin ingin menyerah? HP karakter akan menjadi 1 dan item yang sudah dipakai tetap hilang.",
                 ButtonType.OK, ButtonType.CANCEL);
+        if (root.getScene() != null && root.getScene().getWindow() != null) {
+            confirm.initOwner(root.getScene().getWindow());
+        }
         confirm.setTitle("Konfirmasi Menyerah");
         confirm.setHeaderText(null);
         Optional<ButtonType> choice = confirm.showAndWait();
         if (choice.isEmpty() || choice.get() != ButtonType.OK) {
             return;
         }
+        int targetQuestId = questId;
         try {
             controller.surrenderBattle();
         } catch (RuntimeException exception) {
             status.setText(exception.getMessage());
+            render();
+            return;
+        }
+        if (targetQuestId > 0) {
+            clearTransientSelection();
+            router.showQuestDetail(targetQuestId);
+            return;
         }
         render();
     }
@@ -243,31 +343,96 @@ public final class BattlePanel implements Panel {
         Label outcome = new Label(battle.getResult().getMessage());
         outcome.setId("battle-result");
 
+        boolean victorySavePending = controller.isBattleVictorySavePending();
         VBox details = new VBox(4);
         if (battle.getState() == BattleState.WON) {
-            details.getChildren().add(new Label("Reward: " + reward.getXp() + " XP, "
-                    + reward.getGold() + " gold, item "
-                    + (reward.getBonusItem() != null ? reward.getBonusItem().getName() : "tidak ada")));
+            BossQuest boss = controller.getState() != null && questId > 0
+                    && controller.getQuestById(questId) instanceof BossQuest b ? b : null;
+            Reward displayReward = boss != null && boss.getPendingBattleReward() != null
+                    ? boss.getPendingBattleReward()
+                    : reward;
+            details.getChildren().add(new Label("Reward: " + displayReward.getXp() + " XP, "
+                    + displayReward.getGold() + " gold, item "
+                    + (displayReward.getBonusItem() != null ? displayReward.getBonusItem().getName() : "tidak ada")));
+            if (victorySavePending) {
+                Label unsaved = new Label("Hasil kemenangan belum tersimpan. Simpan ulang sebelum meninggalkan layar atau klaim reward.");
+                unsaved.setId("battle-unsaved-warning");
+                unsaved.setWrapText(true);
+                details.getChildren().addAll(unsaved,
+                        UiSupport.button("Coba Simpan Ulang", "battle-retry-save", this::retrySaveVictory));
+            }
+            boolean alreadyClaimed = claimed || (boss != null && boss.isBattleRewardClaimed());
             Button claim = UiSupport.button("Klaim Reward", "battle-claim", this::claim);
-            claim.setDisable(claimed);
+            claim.setDisable(alreadyClaimed || victorySavePending
+                    || (boss != null && !boss.hasPendingBattleReward()));
             details.getChildren().add(claim);
-            if (claimed) {
+            if (alreadyClaimed) {
                 details.getChildren().add(new Label("Reward sudah diklaim."));
             }
         } else {
             details.getChildren().add(new Label("HP karakter menjadi 1. Item yang sudah dipakai tetap hilang."));
         }
 
-        HBox navigation = new HBox(10,
-                UiSupport.button("Lawan lagi", "battle-again", () -> {
-                    battle = null;
-                    questId = -1;
-                    claimed = false;
+        HBox navigation = new HBox(10);
+        boolean showBackToDetail = questId > 0 && (battle.getState() == BattleState.LOST || returnToQuestDetail);
+        if (showBackToDetail) {
+            int targetQuestId = questId;
+            Button backDetailBtn = UiSupport.button("Kembali ke Detail Quest", "battle-back-detail", () -> {
+                if (controller.isBattleVictorySavePending()) {
+                    status.setText("Simpan hasil kemenangan battle terlebih dahulu.");
+                    return;
+                }
+                clearTransientSelection();
+                router.showQuestDetail(targetQuestId);
+            });
+            backDetailBtn.setDisable(victorySavePending);
+            navigation.getChildren().add(backDetailBtn);
+        }
+        if (battle.getState() == BattleState.LOST) {
+            int retryQuestId = questId;
+            boolean fromDetail = returnToQuestDetail;
+            navigation.getChildren().add(UiSupport.button("Lawan lagi", "battle-again", () -> {
+                if (retryQuestId > 0) {
+                    startBattle(retryQuestId, fromDetail);
+                } else {
+                    clearTransientSelection();
                     render();
-                }),
-                UiSupport.button("Kembali ke markas", "battle-back", router::backToHub));
+                }
+            }));
+        } else if (!returnToQuestDetail) {
+            Button anotherBtn = UiSupport.button("Pilih Boss Lain", "battle-again", () -> {
+                if (controller.isBattleVictorySavePending()) {
+                    status.setText("Simpan hasil kemenangan battle terlebih dahulu.");
+                    return;
+                }
+                clearTransientSelection();
+                render();
+            });
+            anotherBtn.setDisable(victorySavePending);
+            navigation.getChildren().add(anotherBtn);
+        }
+        Button backHubBtn = UiSupport.button("Kembali ke markas", "battle-back", () -> {
+            if (controller.isBattleVictorySavePending()) {
+                status.setText("Simpan hasil kemenangan battle terlebih dahulu.");
+                return;
+            }
+            clearTransientSelection();
+            router.backToHub();
+        });
+        backHubBtn.setDisable(victorySavePending);
+        navigation.getChildren().add(backHubBtn);
 
         root.getChildren().addAll(outcome, details, navigation);
+    }
+
+    private void retrySaveVictory() {
+        try {
+            controller.retrySaveBattleResult();
+            status.setText("Hasil kemenangan battle berhasil disimpan.");
+        } catch (RuntimeException exception) {
+            status.setText(exception.getMessage());
+        }
+        render();
     }
 
     private void claim() {

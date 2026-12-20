@@ -68,7 +68,7 @@ public final class QuestFormDialog {
         descriptionArea.setPrefRowCount(3);
         descriptionArea.setWrapText(true);
 
-        DatePicker deadlinePicker = new DatePicker(LocalDate.now().plusDays(7));
+        DatePicker deadlinePicker = new DatePicker(controller.currentDate().plusDays(7));
         deadlinePicker.setId("quest-form-deadline");
         deadlinePicker.setMaxWidth(Double.MAX_VALUE);
         Label dailyDeadlineNote = new Label("Deadline Daily quest otomatis mengikuti hari ini.");
@@ -183,22 +183,17 @@ public final class QuestFormDialog {
         }
 
         validateEditInputs(existing, title, deadline, difficulty, subTasks);
-        existing.setTitle(title);
-        existing.setDescription(description);
-        existing.setDifficulty(difficulty);
-        if (!(existing instanceof DailyQuest)) {
-            existing.setDeadline(deadline);
-        }
-        if (existing instanceof WeeklyQuest weekly) {
-            weekly.setSubTasks(subTasks);
-        } else if (existing instanceof BossQuest boss) {
-            boss.setSubTasks(subTasks);
-            if (!boss.isBossDefeated()) {
-                boss.setBossType(bossType);
-            }
-        }
-        controller.updateQuest(existing);
-        return existing;
+        MonsterType targetBossType = existing instanceof BossQuest boss
+                ? (boss.isBossDefeated() ? boss.getBossType() : bossType)
+                : null;
+        return controller.updateQuest(
+                existing.getId(),
+                title,
+                description,
+                existing instanceof DailyQuest ? existing.getDeadline() : deadline,
+                difficulty,
+                targetBossType,
+                existing instanceof DailyQuest ? null : subTasks);
     }
 
     private static void validateEditInputs(Quest existing, String title, LocalDate deadline,

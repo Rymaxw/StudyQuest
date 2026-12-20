@@ -132,7 +132,7 @@ public final class QuestBoardPanel implements Panel {
                     super.updateItem(quest, empty);
                     if (empty || quest == null) {
                         setStyle("");
-                    } else if (quest.isOverdue(LocalDate.now())) {
+                    } else if (quest.isOverdue(controller.currentDate())) {
                         setStyle("-fx-background-color: #ffe0b2;");
                     } else {
                         setStyle("");
@@ -173,8 +173,12 @@ public final class QuestBoardPanel implements Panel {
             updateActionButtons();
             return;
         }
+        try {
+            controller.processOverdue();
+        } catch (RuntimeException exception) {
+            statusLabel.setText(exception.getMessage());
+        }
         QuestManager manager = controller.getState().getQuestManager();
-        manager.refreshDailyQuests(LocalDate.now());
 
         List<Quest> source = sortByDeadlineCheck.isSelected()
                 ? manager.sortByDeadline()
@@ -198,9 +202,27 @@ public final class QuestBoardPanel implements Panel {
     private void updateActionButtons() {
         Quest selected = questTable.getSelectionModel().getSelectedItem();
         boolean hasSelection = selected != null;
+        String deleteBlockedReason = deletionBlockedReason(selected);
         detailButton.setDisable(!hasSelection);
-        deleteButton.setDisable(!hasSelection);
+        deleteButton.setDisable(!hasSelection || deleteBlockedReason != null);
         editButton.setDisable(!hasSelection || selected.getStatus() != QuestStatus.ACTIVE);
+        if (deleteBlockedReason != null) {
+            statusLabel.setText(deleteBlockedReason);
+        } else if (statusLabel.getText() != null && statusLabel.getText().contains("Boss Quest tidak dapat dihapus")) {
+            statusLabel.setText("");
+        }
+    }
+
+    private static String deletionBlockedReason(Quest quest) {
+        if (quest instanceof BossQuest boss) {
+            if (boss.hasPendingBattleReward()) {
+                return "Boss Quest tidak dapat dihapus sebelum reward battle yang tertunda diklaim.";
+            }
+            if (boss.isBattleRewardAmbiguous() || boss.isBattleStateInconsistent()) {
+                return "Boss Quest tidak dapat dihapus karena status klaim reward battle lama belum dapat dipastikan.";
+            }
+        }
+        return null;
     }
 
     private void openCreateDialog() {
@@ -226,13 +248,17 @@ public final class QuestBoardPanel implements Panel {
         if (selected == null) {
             return;
         }
-        detailPanel.setQuestId(selected.getId());
-        router.show("S06");
+        router.showQuestDetail(selected.getId());
     }
 
     private void deleteSelectedQuest() {
         Quest selected = questTable.getSelectionModel().getSelectedItem();
         if (selected == null) {
+            return;
+        }
+        String blockedReason = deletionBlockedReason(selected);
+        if (blockedReason != null) {
+            statusLabel.setText(blockedReason);
             return;
         }
         Alert confirm = new Alert(Alert.AlertType.CONFIRMATION,

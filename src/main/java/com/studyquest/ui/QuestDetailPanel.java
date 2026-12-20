@@ -37,6 +37,7 @@ public final class QuestDetailPanel implements Panel {
     private final Label descriptionLabel = new Label();
     private final Label rewardLabel = new Label();
     private final Label bossInfoLabel = new Label();
+    private final Label recoveryLabel = new Label();
     private final VBox subTaskBox = new VBox(8);
     private final Label progressLabel = new Label();
     private final HBox actionRow = new HBox(10);
@@ -62,33 +63,50 @@ public final class QuestDetailPanel implements Panel {
         titleLabel.setId("quest-detail-title");
         titleLabel.setStyle("-fx-font-size: 20px; -fx-font-weight: bold;");
         titleLabel.setWrapText(true);
+        titleLabel.setMinHeight(Region.USE_PREF_SIZE);
 
         metaLabel.setId("quest-detail-meta");
         metaLabel.setWrapText(true);
+        metaLabel.setMinHeight(Region.USE_PREF_SIZE);
 
         descriptionLabel.setId("quest-detail-description");
         descriptionLabel.setWrapText(true);
+        descriptionLabel.setMinHeight(Region.USE_PREF_SIZE);
 
         rewardLabel.setId("quest-detail-reward");
         rewardLabel.setWrapText(true);
+        rewardLabel.setMinHeight(Region.USE_PREF_SIZE);
 
         bossInfoLabel.setId("quest-detail-boss");
         bossInfoLabel.setWrapText(true);
+        bossInfoLabel.setMinHeight(Region.USE_PREF_SIZE);
+
+        recoveryLabel.setId("quest-detail-recovery");
+        recoveryLabel.setStyle("-fx-text-fill: #8a4b08; -fx-font-weight: bold;");
+        recoveryLabel.setWrapText(true);
+        recoveryLabel.setMinHeight(Region.USE_PREF_SIZE);
+        recoveryLabel.setVisible(false);
+        recoveryLabel.setManaged(false);
 
         progressLabel.setId("quest-detail-progress");
         statusLabel.setId("quest-detail-status");
         statusLabel.setStyle("-fx-text-fill: #9b1c1c; -fx-font-weight: bold;");
         statusLabel.setWrapText(true);
+        statusLabel.setMinHeight(Region.USE_PREF_SIZE);
 
-        ScrollPane subTaskScroll = new ScrollPane(subTaskBox);
-        subTaskScroll.setFitToWidth(true);
-        subTaskScroll.setPrefHeight(200);
-        VBox.setVgrow(subTaskScroll, Priority.ALWAYS);
+        VBox detailBody = new VBox(10,
+                titleLabel, metaLabel, descriptionLabel, rewardLabel,
+                bossInfoLabel, recoveryLabel, progressLabel, subTaskBox);
+        detailBody.setPadding(new Insets(4, 8, 4, 4));
+
+        ScrollPane bodyScroll = new ScrollPane(detailBody);
+        bodyScroll.setId("quest-detail-scroll");
+        bodyScroll.setFitToWidth(true);
+        VBox.setVgrow(bodyScroll, Priority.ALWAYS);
 
         actionRow.setAlignment(Pos.CENTER_LEFT);
 
-        sheet.getChildren().addAll(header, titleLabel, metaLabel, descriptionLabel, rewardLabel,
-                bossInfoLabel, progressLabel, subTaskScroll, actionRow, statusLabel);
+        sheet.getChildren().addAll(header, bodyScroll, actionRow, statusLabel);
         view.getChildren().add(sheet);
     }
 
@@ -104,8 +122,19 @@ public final class QuestDetailPanel implements Panel {
     @Override
     public void refresh() {
         statusLabel.setText("");
+        recoveryLabel.setText("");
+        recoveryLabel.setVisible(false);
+        recoveryLabel.setManaged(false);
         subTaskBox.getChildren().clear();
         actionRow.getChildren().clear();
+
+        if (controller.getState() != null) {
+            try {
+                controller.processOverdue();
+            } catch (RuntimeException exception) {
+                statusLabel.setText(exception.getMessage());
+            }
+        }
 
         Quest quest = controller.getState() != null && currentQuestId >= 0
                 ? controller.getQuestById(currentQuestId)
@@ -123,24 +152,57 @@ public final class QuestDetailPanel implements Panel {
         }
 
         titleLabel.setText(quest.getTitle());
-        long daysLate = quest.getDaysLate(LocalDate.now());
-        String lateNote = daysLate > 0 ? "  •  Telat " + daysLate + " hari" : "";
+        LocalDate today = controller.currentDate();
+        QuestStatus status = quest.getStatus();
+        Reward fullReward = quest.calculateReward();
+        String statusNote;
+        String rewardText;
+
+        if (status == QuestStatus.ACTIVE) {
+            long daysLate = quest.getDaysLate(today);
+            statusNote = daysLate > 0 ? "  •  Telat " + daysLate + " hari" : "";
+            if (daysLate >= 1 && daysLate <= Quest.LATE_MAX_DAYS) {
+                Reward latePreview = fullReward.multiply(Quest.REWARD_LATE_MULTIPLIER);
+                rewardText = "Reward akademik: " + latePreview.getXp() + " XP, "
+                        + latePreview.getGold() + " gold (potongan telat 50%)";
+            } else if (daysLate > Quest.LATE_MAX_DAYS) {
+                rewardText = "Reward akademik: tidak ada (melewati batas keterlambatan)";
+            } else {
+                rewardText = "Reward akademik: " + fullReward.getXp() + " XP, "
+                        + fullReward.getGold() + " gold";
+            }
+        } else if (status == QuestStatus.COMPLETED) {
+            LocalDate completedAt = quest.getCompletedAt();
+            if (completedAt == null) {
+                statusNote = "";
+                rewardText = "Reward akademik diterima: riwayat tidak tersedia (tanggal selesai tidak tercatat)";
+            } else {
+                long daysLateAtCompletion = quest.getDaysLate(completedAt);
+                if (daysLateAtCompletion >= 1 && daysLateAtCompletion <= Quest.LATE_MAX_DAYS) {
+                    Reward lateReceived = fullReward.multiply(Quest.REWARD_LATE_MULTIPLIER);
+                    statusNote = "  •  Selesai telat " + daysLateAtCompletion + " hari (" + completedAt + ")";
+                    rewardText = "Reward akademik diterima: " + lateReceived.getXp() + " XP, "
+                            + lateReceived.getGold() + " gold (potongan telat 50%)";
+                } else {
+                    statusNote = "  •  Selesai " + completedAt;
+                    rewardText = "Reward akademik diterima: " + fullReward.getXp() + " XP, "
+                            + fullReward.getGold() + " gold";
+                }
+            }
+        } else {
+            statusNote = "";
+            rewardText = "Reward akademik: tidak ada (quest gagal)";
+        }
+
         metaLabel.setText("Jenis: " + quest.getType()
                 + "  •  Kesulitan: " + quest.getDifficulty()
                 + "  •  Deadline: " + quest.getDeadline()
-                + "  •  Status: " + quest.getStatus()
-                + lateNote);
+                + "  •  Status: " + status
+                + statusNote);
         descriptionLabel.setText(quest.getDescription().isEmpty()
                 ? "(Tanpa deskripsi)"
                 : quest.getDescription());
-
-        Reward fullReward = quest.calculateReward();
-        Reward actualPreview = daysLate >= 1 && daysLate <= Quest.LATE_MAX_DAYS
-                ? fullReward.multiply(Quest.REWARD_LATE_MULTIPLIER)
-                : fullReward;
-        rewardLabel.setText("Reward akademik: " + actualPreview.getXp() + " XP, "
-                + actualPreview.getGold() + " gold"
-                + (daysLate >= 1 && daysLate <= Quest.LATE_MAX_DAYS ? " (potongan telat 50%)" : ""));
+        rewardLabel.setText(rewardText);
 
         if (quest instanceof WeeklyQuest weekly) {
             bossInfoLabel.setVisible(false);
@@ -155,10 +217,38 @@ public final class QuestDetailPanel implements Panel {
             int weakenPercent = (int) Math.round(boss.getSubTaskProgress() * MAX_WEAKENING_PERCENT);
             bossInfoLabel.setVisible(true);
             bossInfoLabel.setManaged(true);
+            String battleRewardStatus;
+            if (boss.isBattleStateInconsistent()) {
+                battleRewardStatus = "Status reward tidak konsisten";
+            } else if (boss.isBattleRewardClaimed()) {
+                battleRewardStatus = "Reward battle sudah diklaim";
+            } else if (boss.hasPendingBattleReward()) {
+                Reward pending = boss.getPendingBattleReward();
+                battleRewardStatus = "Reward battle tertunda: " + pending.getXp() + " XP, "
+                        + pending.getGold() + " gold"
+                        + (pending.getBonusItem() != null ? ", item " + pending.getBonusItem().getName() : "");
+            } else if (boss.isBattleRewardAmbiguous()) {
+                battleRewardStatus = "Status klaim reward lama belum dapat dipastikan";
+            } else {
+                battleRewardStatus = "Belum ada reward battle";
+            }
             bossInfoLabel.setText("Boss: " + boss.getBossType().getDisplayName()
                     + "  •  Melemah " + weakenPercent + "% dari maksimal " + MAX_WEAKENING_PERCENT + "%"
                     + "\nTugas akademik: " + (boss.isAcademicDone() ? "Selesai" : "Belum selesai")
-                    + "  •  Status battle: " + (boss.isBossDefeated() ? "Boss Dikalahkan" : "Belum Dikalahkan"));
+                    + "  •  Status battle: " + (boss.isBossDefeated() ? "Boss Dikalahkan" : "Belum Dikalahkan")
+                    + "  •  " + battleRewardStatus);
+
+            if (boss.isBattleRewardAmbiguous()) {
+                recoveryLabel.setText("Riwayat klaim reward battle dari simpanan lama tidak dapat dipastikan. "
+                        + "Data asli dipertahankan tanpa pembayaran otomatis; simpan salinan berkas untuk peninjauan.");
+                recoveryLabel.setVisible(true);
+                recoveryLabel.setManaged(true);
+            } else if (boss.isBattleStateInconsistent()) {
+                recoveryLabel.setText("Status battle dan klaim reward tidak konsisten. "
+                        + "Data dipertahankan tanpa pembayaran otomatis.");
+                recoveryLabel.setVisible(true);
+                recoveryLabel.setManaged(true);
+            }
 
             renderSubTasks(boss.getId(), boss.getSubTasks(), boss.getDoneFlags(),
                     boss.getSubTaskProgress(), boss.getStatus() == QuestStatus.ACTIVE);
@@ -170,12 +260,12 @@ public final class QuestDetailPanel implements Panel {
                     || !boss.areAllSubTasksDone());
 
             Button battleBtn = UiSupport.button("Mulai Battle", "quest-detail-battle",
-                    () -> router.show("S10"));
-            battleBtn.setDisable(boss.isBossDefeated());
+                    () -> router.showBossBattle(boss.getId()));
+            battleBtn.setDisable(boss.isBossDefeated() || boss.isBattleStateInconsistent());
 
             actionRow.getChildren().addAll(academicBtn, battleBtn);
 
-            if (boss.isBossDefeated() && !boss.isBattleRewardClaimed()) {
+            if (boss.hasPendingBattleReward()) {
                 Button claimBtn = UiSupport.button("Klaim Reward Battle", "quest-detail-claim",
                         () -> handleClaimBossReward(boss.getId()));
                 actionRow.getChildren().add(claimBtn);
@@ -216,8 +306,8 @@ public final class QuestDetailPanel implements Panel {
                     controller.toggleSubTask(questId, index);
                     refresh();
                 } catch (RuntimeException exception) {
-                    statusLabel.setText(exception.getMessage());
                     refresh();
+                    statusLabel.setText(exception.getMessage());
                 }
             });
             subTaskBox.getChildren().add(checkBox);
