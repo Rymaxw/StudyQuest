@@ -229,6 +229,75 @@ class ModuleOneUiTest {
         System.out.println("UI routes: all six object controls open registered test panels; unauthenticated access returns login PASS");
     }
 
+    @Test @Order(5) void loginFormStaysOnS01WhenRolloverSaveFailsThenEntersHubOnRetry() throws Exception {
+        java.time.ZoneId zone = java.time.ZoneId.of("Asia/Jakarta");
+        java.time.LocalDate day1 = java.time.LocalDate.of(2026, 12, 10);
+        java.time.Instant[] now = {day1.atTime(10, 0).atZone(zone).toInstant()};
+        java.time.Clock clock = new java.time.Clock() {
+            @Override public java.time.ZoneId getZone() { return zone; }
+            @Override public java.time.Clock withZone(java.time.ZoneId z) { return this; }
+            @Override public java.time.Instant instant() { return now[0]; }
+        };
+        boolean[] failNext = {false};
+        int[] saveAttempts = {0};
+        FileDataRepository delegate = new FileDataRepository(folder);
+        com.studyquest.system.DataRepository repo = new com.studyquest.system.DataRepository() {
+            @Override public void save(com.studyquest.system.GameState state) throws java.io.IOException {
+                saveAttempts[0]++;
+                if (failNext[0]) {
+                    failNext[0] = false;
+                    throw new java.io.IOException("Simulasi gagal tulis rollover login");
+                }
+                delegate.save(state);
+            }
+            @Override public com.studyquest.system.GameState load(String u) throws java.io.IOException { return delegate.load(u); }
+            @Override public boolean exists(String u) { return delegate.exists(u); }
+        };
+
+        GameController setup = new GameController(repo, clock);
+        setup.register("formroll", "secret123");
+        setup.createCharacter("Warrior", "FormHero");
+        var daily = setup.createQuest("Daily", "Daily Form", "", null, com.studyquest.quest.Difficulty.EASY, null);
+        setup.completeQuest(daily.getId());
+        setup.logout();
+
+        now[0] = day1.plusDays(1).atTime(9, 0).atZone(zone).toInstant();
+        GameController controller = new GameController(repo, clock);
+        StackPane root = fx(StackPane::new);
+        Router router = fx(() -> {
+            desktop.setScene(new Scene(root, 1280, 720));
+            var r = new Router(controller, desktop, root);
+            desktop.show();
+            r.show("S01");
+            return r;
+        });
+
+        failNext[0] = true;
+        fill(root, "login-username", "formroll");
+        fill(root, "login-password", "secret123");
+        click(root, "login-submit");
+        await(() -> {
+            String msg = ((Label) root.lookup("#login-status")).getText();
+            return !msg.isEmpty() && !"Memproses...".equals(msg);
+        });
+        assertEquals("S01", fx(router::getCurrentScreen));
+        assertNull(controller.getState());
+        String statusMsg = text(root, "login-status");
+        assertTrue(statusMsg.contains("belum tersimpan") && statusMsg.contains("Coba lagi"),
+                "Pesan gagal simpan harus menyebut gagal dan retry: " + statusMsg);
+        assertFalse(statusMsg.toLowerCase().contains("password"));
+
+        int attemptsAfterFail = saveAttempts[0];
+        controller.surrenderBattleIfActive();
+        controller.saveNow();
+        assertEquals(attemptsAfterFail, saveAttempts[0]);
+
+        click(root, "login-submit");
+        await(() -> "S04".equals(router.getCurrentScreen()));
+        assertNotNull(controller.getState());
+        assertTrue(text(root, "hub-hud").contains("FormHero"));
+    }
+
     private record ParentHolder(Node player,Node room){}
     private static void activate(Stage stage,Node room) {
         stage.toFront();stage.requestFocus();

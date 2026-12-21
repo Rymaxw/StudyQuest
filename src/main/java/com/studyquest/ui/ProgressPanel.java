@@ -11,7 +11,6 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
-/** Bingkai S11 dan S12. Data akun dibaca saat refresh karena panel dipakai ulang. */
 abstract class ProgressPanel implements Panel {
     protected final GameController controller;
     protected final VBox sheet = new VBox(18);
@@ -32,6 +31,8 @@ abstract class ProgressPanel implements Panel {
         HBox header = new HBox(20, UiSupport.title(title), summary, back);
         header.getStyleClass().add("panel-heading");
         sheet.getChildren().add(header);
+        view.getStyleClass().add("scene-progress");
+        SceneBackdrop.install(view, SceneBackdrop.Art.STUDY, true);
     }
 
     protected static Label label(String text, String styleClass) {

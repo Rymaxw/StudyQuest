@@ -9,12 +9,17 @@ import java.util.Map;
 import java.util.Objects;
 import com.studyquest.system.GameController;
 import javafx.animation.PauseTransition;
+import javafx.geometry.Pos;
+import javafx.scene.Parent;
 import javafx.scene.control.Alert;
+import javafx.scene.control.Label;
 import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 import javafx.stage.Window;
 
 public final class Router {
+    private static final String HUB_RECOVERY_SCREEN = "S04_RECOVERY";
     private final GameController controller;
     private final Stage stage;
     private final StackPane root;
@@ -24,7 +29,8 @@ public final class Router {
     private final QuestDetailPanel questDetailPanel;
     private final BattlePanel battlePanel;
     private PauseTransition midnightRolloverTimer;
-    private LocalDate lastQuestScreenDate;
+    private LocalDate lastDatedScreenDate;
+    private boolean transitioning;
 
     public Router(GameController controller, Stage stage, StackPane root) {
         this.controller = Objects.requireNonNull(controller);
@@ -35,7 +41,8 @@ public final class Router {
         panels.put("S03", new CharacterCreatePanel(controller, this));
         hub = new HubView(controller, this, stage);
         panels.put("S04", hub);
-        panels.put("PROFILE", new ProfilePanel(controller, this));
+        panels.put("PROFILE", new ProfilePanel(controller, this,
+                () -> hub.getAvatarArt() == null ? null : hub.getAvatarArt().createPortraitView(96)));
         questDetailPanel = new QuestDetailPanel(controller, this);
         panels.put("S05", new QuestBoardPanel(controller, this, questDetailPanel));
         panels.put("S06", questDetailPanel);
@@ -79,40 +86,135 @@ public final class Router {
             show(targetScreen);
             return;
         }
+        if (hasUnfinishedOrPendingBattle()) {
+            show("S10");
+            return;
+        }
         battlePanel.prepareBossLaunch(questId, true);
         show("S10");
     }
 
     /** Menjaga sesi dan karakter; layar belum diintegrasikan menampilkan pemberitahuan jujur. */
     public void show(String screenId) {
-        String targetScreen = resolveAccessibleScreen(screenId);
-        Panel panel = panels.get(targetScreen);
-        if (panel == null) {
-            inform("Panel belum tersedia", screenId + " belum diintegrasikan oleh pemilik modul.");
+        if (transitioning) {
             return;
         }
-        if ("S10".equals(currentScreen) && !"S10".equals(targetScreen)) {
-            battlePanel.clearTransientSelection();
-        }
-        cancelMidnightRolloverTimer();
-        hub.setActive(false);
-        root.getChildren().setAll(panel.getView());
-        currentScreen = targetScreen;
-        panel.refresh();
-        hub.setActive(targetScreen.equals("S04"));
-        if (isQuestScreen(targetScreen) && controller.getState() != null) {
-            lastQuestScreenDate = controller.currentDate();
-            scheduleNextMidnightRollover();
+        transitioning = true;
+        try {
+            String targetScreen = resolveAccessibleScreen(screenId);
+            Panel panel = panels.get(targetScreen);
+            if (panel == null) {
+                inform("Panel belum tersedia", screenId + " belum diintegrasikan oleh pemilik modul.");
+                return;
+            }
+            if (!"S10".equals(targetScreen)
+                    && hasAuthenticatedCharacter()
+                    && hasUnfinishedOrPendingBattle()) {
+                cancelMidnightRolloverTimer();
+                hub.setActive(false);
+                if (!"S10".equals(currentScreen)) {
+                    root.getChildren().setAll(battlePanel.getView());
+                    currentScreen = "S10";
+                    battlePanel.refresh();
+                }
+                return;
+            }
+            if (requiresOverdueBeforeRead(targetScreen) && !processOverdueOrRecover()) {
+                return;
+            }
+            if ("S10".equals(currentScreen) && !"S10".equals(targetScreen)) {
+                battlePanel.clearTransientSelection();
+            }
+            cancelMidnightRolloverTimer();
+            hub.setActive(false);
+            root.getChildren().setAll(panel.getView());
+            currentScreen = targetScreen;
+            panel.refresh();
+            hub.setActive(targetScreen.equals("S04"));
+            if (isDatedScreen(targetScreen) && controller.getState() != null) {
+                lastDatedScreenDate = controller.currentDate();
+                scheduleNextMidnightRollover();
+            }
+        } finally {
+            transitioning = false;
         }
     }
 
-    private static boolean isQuestScreen(String screenId) {
-        return "S05".equals(screenId) || "S06".equals(screenId);
+    /** Sinkronkan tampilan S10 segera setelah surrender saat tutup jendela gagal disimpan. */
+    public void syncBattleSurrenderSavePending(Runnable retryAction) {
+        cancelMidnightRolloverTimer();
+        hub.setActive(false);
+        battlePanel.markSurrenderSavePending(retryAction);
+        if (!"S10".equals(currentScreen)) {
+            root.getChildren().setAll(battlePanel.getView());
+            currentScreen = "S10";
+        }
+    }
+
+    /** Lepaskan status simpan tertunda surrender setelah penyimpanan berhasil. */
+    public void clearBattleSurrenderSavePending() {
+        battlePanel.clearSurrenderSavePending();
+    }
+
+    private boolean hasAuthenticatedCharacter() {
+        return controller.getState() != null && controller.getState().getUser().getCharacter() != null;
+    }
+
+    private boolean hasUnfinishedOrPendingBattle() {
+        if (controller.isBattleVictorySavePending() || battlePanel.isSurrenderSavePending()) {
+            return true;
+        }
+        var activeBattle = controller.getActiveBattle();
+        return activeBattle != null && !activeBattle.getState().isFinished();
+    }
+
+    private Parent buildHubRecoveryView(String errorMessage) {
+        VBox box = UiSupport.form();
+        box.setId("hub-recovery");
+        Label message = new Label(errorMessage == null || errorMessage.isBlank()
+                ? "Pembaruan status quest belum tersimpan. Coba lagi untuk masuk ke markas."
+                : errorMessage);
+        message.setId("hub-recovery-message");
+        message.setWrapText(true);
+        box.getChildren().addAll(
+                UiSupport.title("Gagal Memperbarui Status Quest"),
+                message,
+                UiSupport.button("Coba lagi", "hub-recovery-retry", () -> show("S04")));
+        StackPane wrapper = new StackPane(box);
+        wrapper.setAlignment(Pos.CENTER);
+        return wrapper;
+    }
+
+    private boolean processOverdueOrRecover() {
+        try {
+            controller.processOverdue();
+            return true;
+        } catch (RuntimeException exception) {
+            if ("S10".equals(currentScreen)) {
+                battlePanel.clearTransientSelection();
+            }
+            cancelMidnightRolloverTimer();
+            hub.setActive(false);
+            currentScreen = HUB_RECOVERY_SCREEN;
+            root.getChildren().setAll(buildHubRecoveryView(exception.getMessage()));
+            return false;
+        }
+    }
+
+    private static boolean requiresOverdueBeforeRead(String screenId) {
+        return "S04".equals(screenId)
+                || "PROFILE".equals(screenId)
+                || "S11".equals(screenId)
+                || "S12".equals(screenId);
+    }
+
+    private static boolean isDatedScreen(String screenId) {
+        return "S04".equals(screenId) || "S05".equals(screenId) || "S06".equals(screenId);
     }
 
     private void scheduleNextMidnightRollover() {
         cancelMidnightRolloverTimer();
-        if (!isQuestScreen(currentScreen) || controller.getState() == null) {
+        if (!isDatedScreen(currentScreen) || controller.getState() == null) {
             return;
         }
         Clock clock = controller.getClock();
@@ -123,13 +225,15 @@ public final class Router {
         long delayMs = Math.max(50L, Duration.between(now, nextMidnight).toMillis() + 50L);
         PauseTransition timer = new PauseTransition(javafx.util.Duration.millis(delayMs));
         timer.setOnFinished(event -> {
-            if (!isQuestScreen(currentScreen) || controller.getState() == null) {
+            if (!isDatedScreen(currentScreen) || controller.getState() == null) {
                 return;
             }
             if (!hasOpenOwnedDialog()) {
-                refreshActiveQuestScreen();
+                refreshActiveDatedScreen();
             }
-            scheduleNextMidnightRollover();
+            if (isDatedScreen(currentScreen) && controller.getState() != null) {
+                scheduleNextMidnightRollover();
+            }
         });
         midnightRolloverTimer = timer;
         timer.play();
@@ -142,23 +246,34 @@ public final class Router {
         }
     }
 
-    private void handleWindowFocusRecovered() {
-        if (!isQuestScreen(currentScreen) || controller.getState() == null || hasOpenOwnedDialog()) {
+    void handleWindowFocusRecovered() {
+        if (!isDatedScreen(currentScreen) || controller.getState() == null || hasOpenOwnedDialog()) {
             return;
         }
         LocalDate nowDate = controller.currentDate();
-        if (lastQuestScreenDate == null || !lastQuestScreenDate.equals(nowDate)) {
-            refreshActiveQuestScreen();
-            scheduleNextMidnightRollover();
+        if (lastDatedScreenDate == null || !lastDatedScreenDate.equals(nowDate)) {
+            refreshActiveDatedScreen();
+            if (isDatedScreen(currentScreen) && controller.getState() != null) {
+                scheduleNextMidnightRollover();
+            }
         }
     }
 
-    private void refreshActiveQuestScreen() {
+    private void refreshActiveDatedScreen() {
         Panel panel = panels.get(currentScreen);
-        if (panel != null) {
-            lastQuestScreenDate = controller.currentDate();
-            panel.refresh();
+        if (panel == null) {
+            return;
         }
+        if ("S04".equals(currentScreen)) {
+            if (hasUnfinishedOrPendingBattle()) {
+                return;
+            }
+            if (!processOverdueOrRecover()) {
+                return;
+            }
+        }
+        lastDatedScreenDate = controller.currentDate();
+        panel.refresh();
     }
 
     private boolean hasOpenOwnedDialog() {
@@ -199,7 +314,9 @@ public final class Router {
         try {
             alert.showAndWait();
         } finally {
-            hub.setActive("S04".equals(currentScreen));
+            hub.setActive("S04".equals(currentScreen)
+                    && !root.getChildren().isEmpty()
+                    && root.getChildren().getFirst() == hub.getView());
         }
     }
 

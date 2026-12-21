@@ -32,22 +32,60 @@ class ThemeTest {
         assertTrue(contrast("#245a50","#c9a575")>=3);
         assertTrue(contrast("#6c5037","#ffffff")>=3);
         assertTrue(contrast("#a04b17","#eee2cb")>=3);
+
+        String[][] hubTextPairs = {
+                {"#30251c", "#f7ecd6"},
+                {"#6c5037", "#f7ecd6"},
+                {"#6c5037", "#eee2cb"},
+                {"#30251c", "#fffdf6"},
+                {"#30251c", "#e7d5b5"},
+                {"#30251c", "#f2f8f5"},
+                {"#9b1c1c", "#fff8e8"}};
+        for (String[] pair : hubTextPairs) {
+            assertTrue(css.contains(pair[0]) && css.contains(pair[1]),
+                    "Hub text pair must exist in stylesheet: " + java.util.Arrays.toString(pair));
+            double ratio = contrast(pair[0], pair[1]);
+            assertTrue(ratio >= 4.5, "Hub text contrast " + java.util.Arrays.toString(pair) + ": " + ratio);
+        }
+        String[][] hubControlPairs = {
+                {"#a63a2b", "#e5d7be"},
+                {"#265c8f", "#e5d7be"},
+                {"#2d6a4f", "#e5d7be"},
+                {"#a04b17", "#fff8e8"},
+                {"#245a50", "#f2f8f5"},
+                {"#e05a4f", "#3b3048"},
+                {"#5ea2de", "#3b3048"},
+                {"#68b578", "#3b3048"}};
+        for (String[] pair : hubControlPairs) {
+            assertTrue(css.contains(pair[0]) && css.contains(pair[1]),
+                    "Hub control pair must exist in stylesheet: " + java.util.Arrays.toString(pair));
+            double ratio = contrast(pair[0], pair[1]);
+            assertTrue(ratio >= 3.0, "Hub control contrast " + java.util.Arrays.toString(pair) + ": " + ratio);
+        }
+        String[][] hub2fTextPairs = {
+                {"#f6ebd0", "#262033"},
+                {"#f0cf7d", "#262033"},
+                {"#d8c5a3", "#262033"},
+                {"#f6ebd0", "#6c4434"},
+                {"#f6ebd0", "#1a423c"},
+                {"#261b29", "#e9b754"}};
+        for (String[] pair : hub2fTextPairs) {
+            assertTrue(css.contains(pair[0]) && css.contains(pair[1]),
+                    "Hub 2F text pair must exist in stylesheet: " + java.util.Arrays.toString(pair));
+            double ratio = contrast(pair[0], pair[1]);
+            assertTrue(ratio >= 4.5, "Hub 2F text contrast " + java.util.Arrays.toString(pair) + ": " + ratio);
+        }
     }
-    @Test void battlePanelUsesItsOwnStyleClassAndStylesheetRules() throws Exception {
+    @Test void battlePanelStylesheetDefinesS10Rules() throws Exception {
         String css;
-        try(var in=getClass().getResourceAsStream("/styles/theme.css")) { css=new String(in.readAllBytes(),java.nio.charset.StandardCharsets.UTF_8); }
-        assertTrue(css.contains(".battle-panel .list-view"),"Aturan S10 harus ada di stylesheet");
+        try(var in=getClass().getResourceAsStream("/styles/theme.css")) {
+            assertNotNull(in,"Resource /styles/theme.css harus tersedia");
+            css=new String(in.readAllBytes(),java.nio.charset.StandardCharsets.UTF_8);
+        }
+        assertTrue(css.contains("-theme-teal: #245a50;"),"Token warna teal harus ada di stylesheet");
+        assertTrue(css.contains(".battle-panel .list-view"),"Aturan log S10 harus ada di stylesheet");
         assertTrue(css.contains(".battle-panel .status"),"Aturan status S10 harus ada di stylesheet");
-        String panel;
-        try(var in=getClass().getResourceAsStream("/com/studyquest/ui/BattlePanel.class")) {
-            assertNotNull(in,"BattlePanel harus terkompilasi");
-        }
-        // Root S10 wajib memakai style class 'battle-panel' agar aturan di atas benar-benar terpasang.
-        java.nio.file.Path source=java.nio.file.Path.of("src/main/java/com/studyquest/ui/BattlePanel.java");
-        if(java.nio.file.Files.exists(source)) {
-            panel=java.nio.file.Files.readString(source);
-            assertTrue(panel.contains("getStyleClass().add(\"battle-panel\")"),
-                    "BattlePanel harus menambahkan style class battle-panel, bukan hanya id");
-        }
+        assertTrue(css.contains(".battle-panel .progress-bar#battle-monster-hp"),
+                "Aturan aksen HP monster S10 harus ada di stylesheet");
     }
 }

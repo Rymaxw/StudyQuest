@@ -13,40 +13,32 @@ import com.studyquest.system.GameController;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/**
- * Uji balancing Modul 4 terhadap angka PRD §8.
- *
- * <p>Goblin memakai {@link java.util.Random} sehingga hasil pertarungan melawannya tidak
- * deterministik; perilaku critical Goblin diuji di {@code MonsterTest} dengan Random yang
- * bisa diatur. Di sini hanya dipakai monster deterministik (Slime, Dragon) lewat
- * {@link GameController} agar hasil uji stabil.</p>
- */
 class BattleBalancingTest {
+    private static final int MAX_TURNS = 500;
+
     @TempDir Path folder;
 
     @Test
     void warriorLevelOneCanBeatSlimeUsingOnlyAttacks() throws Exception {
-        assertTrue(fightBoss("Warrior", Difficulty.EASY, MonsterType.SLIME, false, 1));
+        assertEquals(BattleState.WON,
+                runBattle("Warrior", Difficulty.EASY, MonsterType.SLIME, false, 1).getState());
     }
 
     @Test
     void mageAndArcherLevelOneCanBeatSlime() throws Exception {
-        assertTrue(fightBoss("Mage", Difficulty.EASY, MonsterType.SLIME, false, 1));
-        assertTrue(fightBoss("Archer", Difficulty.EASY, MonsterType.SLIME, false, 1));
-    }
-
-    @Test
-    void warriorLevelOneCannotBeatDragon() throws Exception {
-        assertFalse(fightBoss("Warrior", Difficulty.EXTREME, MonsterType.DRAGON, true, 1),
-                "Dragon 250 HP / 25 ATK memang di luar jangkauan pemain level 1 (PRD §8).");
+        assertEquals(BattleState.WON,
+                runBattle("Mage", Difficulty.EASY, MonsterType.SLIME, false, 1).getState());
+        assertEquals(BattleState.WON,
+                runBattle("Archer", Difficulty.EASY, MonsterType.SLIME, false, 1).getState());
     }
 
     @Test
     void dragonIsHarsherThanSlimeForLevelOneWarrior() throws Exception {
-        int slimeLoss = runBattle("Warrior", Difficulty.EASY, MonsterType.SLIME, false, 1);
-        int dragonLoss = runBattle("Warrior", Difficulty.EXTREME, MonsterType.DRAGON, false, 1);
-        assertTrue(slimeLoss < Integer.MAX_VALUE, "Slime harus bisa dikalahkan Warrior Lv1.");
-        assertEquals(Integer.MAX_VALUE, dragonLoss, "Warrior Lv1 tanpa strategi harus kalah dari Dragon.");
+        BattleEngine slime = runBattle("Warrior", Difficulty.EASY, MonsterType.SLIME, false, 1);
+        BattleEngine dragon = runBattle("Warrior", Difficulty.EXTREME, MonsterType.DRAGON, false, 1);
+        assertEquals(BattleState.WON, slime.getState(), "Slime harus bisa dikalahkan Warrior Lv1.");
+        assertEquals(BattleState.LOST, dragon.getState(), "Warrior Lv1 tanpa strategi harus kalah dari Dragon.");
+        assertFalse(dragon.getResult().isSurrendered());
     }
 
     @Test
@@ -59,21 +51,12 @@ class BattleBalancingTest {
         while (hero.getLevel() < 30) {
             hero.gainXP(hero.xpToNextLevel());
         }
+        assertEquals(30, hero.getLevel());
         BossQuest boss = controller.createBossQuest("Boss Dragon", "", LocalDate.now().plusDays(5),
                 Difficulty.EXTREME, MonsterType.DRAGON, List.of("Sub 1"));
         BattleEngine engine = controller.startBossBattle(boss.getId());
-        int turns = 0;
-        boolean defended = false;
-        while (engine.getState() == BattleState.PLAYER_TURN && turns++ < 500) {
-            if (!defended && hero.getHp() * 2 <= hero.getMaxHp()) {
-                defended = true;
-                controller.battleAction(BattleAction.DEFEND, 0);
-            } else if (hero.getMp() >= 10) {
-                controller.battleAction(BattleAction.SKILL, 0);
-            } else {
-                controller.battleAction(BattleAction.ATTACK, 0);
-            }
-        }
+        fightWithStrategy(controller, engine, true);
+
         assertEquals(BattleState.WON, engine.getState(),
                 "Warrior Lv30 dengan skill dan satu Defend harus bisa mengalahkan Dragon");
         BossQuest defeated = (BossQuest) controller.getQuestById(boss.getId());
@@ -92,30 +75,53 @@ class BattleBalancingTest {
         assertTrue(slime.getAttack() < goblin.getAttack());
         assertTrue(goblin.getAttack() < dragon.getAttack());
         assertEquals(60, slime.getMaxHp());
+        assertEquals(8, slime.getAttack());
         assertEquals(100, goblin.getMaxHp());
+        assertEquals(14, goblin.getAttack());
         assertEquals(250, dragon.getMaxHp());
+        assertEquals(25, dragon.getAttack());
     }
 
     @Test
     void weakeningHelpsButDragonStillNeedsLevels() throws Exception {
-        Monster weakenedDragon = MonsterFactory.createWeakened(MonsterType.DRAGON, 1, 1.0);
-        assertEquals(150, weakenedDragon.getMaxHp(), "Pelemahan 100% = 40% dari 250 HP.");
-        assertEquals(25, weakenedDragon.getAttack(), "ATK tidak boleh berubah karena pelemahan.");
-        assertFalse(fightBoss("Warrior", Difficulty.EXTREME, MonsterType.DRAGON, true, 1));
+        int[] expectedHp = {250, 200, 150};
+        double[] expectedProgress = {0.0, 0.5, 1.0};
+
+        for (int toggled = 0; toggled <= 2; toggled++) {
+            Path userFolder = folder.resolve("dragon-weaken-" + toggled);
+            GameController controller = new GameController(new FileDataRepository(userFolder));
+            controller.register("weaken" + toggled, "secret123");
+            controller.createCharacter("Warrior", "Uji");
+            BossQuest boss = controller.createBossQuest("Boss Dragon " + toggled, "",
+                    LocalDate.now().plusDays(5), Difficulty.EXTREME, MonsterType.DRAGON,
+                    List.of("Sub 1", "Sub 2"));
+            for (int index = 0; index < toggled; index++) {
+                controller.toggleSubTask(boss.getId(), index);
+            }
+
+            BossQuest updated = (BossQuest) controller.getQuestById(boss.getId());
+            assertEquals(expectedProgress[toggled], updated.getSubTaskProgress(), 1e-9,
+                    "Progres sub-tugas harus sesuai jumlah centang sebelum battle.");
+
+            BattleEngine engine = controller.startBossBattle(boss.getId());
+            Monster monster = engine.getMonster();
+            assertEquals(expectedHp[toggled], monster.getMaxHp(),
+                    "HP maks Dragon harus melemah sesuai progres sub-tugas (maks 40%).");
+            assertEquals(expectedHp[toggled], monster.getHp(),
+                    "HP awal Dragon harus mengikuti HP maks hasil pelemahan.");
+            assertEquals(25, monster.getAttack(),
+                    "ATK Dragon tidak boleh berubah karena pelemahan.");
+
+            fightWithStrategy(controller, engine, true);
+            assertEquals(BattleState.LOST, engine.getState(),
+                    "Dragon Lv1 tetap di luar jangkauan Warrior Lv1 dengan strategi dasar ini.");
+            assertFalse(engine.getResult().isWon());
+            assertFalse(engine.getResult().isSurrendered());
+        }
     }
 
-    private boolean fightBoss(String job, Difficulty difficulty, MonsterType type, boolean useStrategy,
-            int level) throws Exception {
-        return runBattle(job, difficulty, type, useStrategy, level) < Integer.MAX_VALUE;
-    }
-
-    /**
-     * Menjalankan satu battle wajar lewat GameController.
-     *
-     * @return HP yang hilang jika menang, atau Integer.MAX_VALUE jika kalah
-     */
-    private int runBattle(String job, Difficulty difficulty, MonsterType type, boolean useStrategy, int level)
-            throws Exception {
+    private BattleEngine runBattle(String job, Difficulty difficulty, MonsterType type,
+            boolean useStrategy, int level) throws Exception {
         Path userFolder = folder.resolve(job + "-" + type + "-" + useStrategy + "-L" + level);
         GameController controller = new GameController(new FileDataRepository(userFolder));
         controller.register("balancing", "secret123");
@@ -127,22 +133,30 @@ class BattleBalancingTest {
         assertEquals(level, hero.getLevel());
         BossQuest boss = controller.createBossQuest("Boss Uji", "", LocalDate.now().plusDays(5),
                 difficulty, type, List.of("Sub 1"));
-        int hpBefore = hero.getHp();
 
         BattleEngine engine = controller.startBossBattle(boss.getId());
+        fightWithStrategy(controller, engine, useStrategy);
+        return engine;
+    }
+
+    private static void fightWithStrategy(GameController controller, BattleEngine engine,
+            boolean useStrategy) {
+        Character hero = controller.getState().getUser().getCharacter();
+        int skillCost = hero.getSkills().get(0).getMpCost();
         int turns = 0;
         boolean defended = false;
-        while (engine.getState() == BattleState.PLAYER_TURN && turns++ < 500) {
+        while (engine.getState() == BattleState.PLAYER_TURN && turns++ < MAX_TURNS) {
             if (!defended && hero.getHp() * 2 <= hero.getMaxHp()) {
                 defended = true;
                 controller.battleAction(BattleAction.DEFEND, 0);
-            } else if (useStrategy && hero.getMp() >= 10) {
+            } else if (useStrategy && hero.getMp() >= skillCost) {
                 controller.battleAction(BattleAction.SKILL, 0);
             } else {
                 controller.battleAction(BattleAction.ATTACK, 0);
             }
         }
-        assertTrue(turns < 500, "Battle tidak boleh berputar tanpa akhir.");
-        return engine.getState() == BattleState.WON ? hpBefore - hero.getHp() : Integer.MAX_VALUE;
+        assertTrue(turns < MAX_TURNS, "Battle tidak boleh berputar tanpa akhir.");
+        assertTrue(engine.getState() == BattleState.WON || engine.getState() == BattleState.LOST,
+                "Battle harus berakhir pada state terminal WON atau LOST.");
     }
 }

@@ -49,14 +49,12 @@ public class InventoryAndShopTest {
         );
         assertEquals(20, fullEx.getCapacity());
 
-        // Perluasan gagal tanpa mengubah kapasitas jika gold kurang
         inventory.addGold(50);
         assertThrows(InsufficientGoldException.class, () -> shop.buyBagExpansion(hero));
         assertEquals(20, inventory.getCapacity());
         assertEquals(50, inventory.getGold());
 
-        // Perluas bertahap dari 20 -> 25 (5 kali x 100 gold = 500 gold)
-        inventory.addGold(550); // total 600
+        inventory.addGold(550);
         for (int expectedCap = 21; expectedCap <= 25; expectedCap++) {
             shop.buyBagExpansion(hero);
             assertEquals(expectedCap, inventory.getCapacity());
@@ -64,7 +62,6 @@ public class InventoryAndShopTest {
         assertEquals(100, inventory.getGold());
         assertFalse(inventory.isFull());
 
-        // Pembelian ke-6 (> 25) wajib ditolak tanpa memotong gold
         assertThrows(IllegalArgumentException.class, () -> shop.buyBagExpansion(hero));
         assertEquals(25, inventory.getCapacity());
         assertEquals(100, inventory.getGold());
@@ -73,9 +70,9 @@ public class InventoryAndShopTest {
     @Test
     @DisplayName("2. Katalog BSD §9, beli atomik (gold/level/kapasitas kurang ditolak tanpa perubahan), dan deep copy")
     void testCatalogBuyValidationAndDeepCopy() {
-        assertEquals(6, shop.filterByType("ALL").size());
+        assertEquals(53, shop.filterByType("ALL").size());
         assertEquals(3, shop.filterByType("CONSUMABLE").size());
-        assertEquals(3, shop.filterByType("EQUIPMENT").size());
+        assertEquals(50, shop.filterByType("EQUIPMENT").size());
 
         Item xpBoost = shop.findById("XP_BOOST");
         assertNotNull(xpBoost);
@@ -94,14 +91,12 @@ public class InventoryAndShopTest {
         assertEquals(2, mageStaff.getMinLevel());
         assertEquals(6, ((Equipment) mageStaff).getBonusInt());
 
-        // Level karakter masih 1 -> beli IRON_SWORD (minLevel 2) gagal tanpa memotong gold
         inventory.addGold(500);
         assertFalse(ironSword.canBePurchasedBy(hero));
         assertThrows(IllegalArgumentException.class, () -> shop.buy(ironSword, hero));
         assertEquals(500, inventory.getGold());
         assertEquals(0, inventory.size());
 
-        // Naikkan level ke 2 -> beli berhasil & menghasilkan instansiasi baru
         hero.gainXP(100);
         assertEquals(2, hero.getLevel());
         shop.buy(ironSword, hero);
@@ -112,8 +107,7 @@ public class InventoryAndShopTest {
         assertNotSame(ironSword, ownedSword);
         assertEquals(ironSword, ownedSword);
 
-        // Beli saat gold kurang ditolak tanpa perubahan
-        inventory.spendGold(390); // sisa 10 gold
+        inventory.spendGold(390);
         InsufficientGoldException goldEx = assertThrows(
                 InsufficientGoldException.class,
                 () -> shop.buy(shop.findById("POT_HP"), hero)
@@ -128,7 +122,7 @@ public class InventoryAndShopTest {
     @DisplayName("3. Penjualan item mengembalikan 50% harga beli dan menghapus item dari tas")
     void testShopSellHalfPrice() {
         inventory.addGold(200);
-        Item armor = shop.findById("LEATHER_ARMOR"); // 80 gold
+        Item armor = shop.findById("LEATHER_ARMOR");
         shop.buy(armor, hero);
         assertEquals(120, inventory.getGold());
         assertEquals(1, inventory.size());
@@ -145,19 +139,18 @@ public class InventoryAndShopTest {
     @DisplayName("4. Consumable menerapkan efek, menolak karakter gugur, dan hilang setelah dipakai")
     void testConsumableUsageAndRemoval() {
         inventory.addGold(100);
-        shop.buy(shop.findById("POT_HP"), hero); // +50 HP, 30G
-        shop.buy(shop.findById("POT_MP"), hero); // +30 MP, 30G
+        shop.buy(shop.findById("POT_HP"), hero);
+        shop.buy(shop.findById("POT_MP"), hero);
 
         Item potHp = inventory.getItems().get(0);
         Item potMp = inventory.getItems().get(1);
 
-        hero.takeDamage(70); // 120 -> 50 HP
+        hero.takeDamage(70);
         assertTrue(inventory.useItem(potHp, hero));
         assertEquals(100, hero.getHp());
         assertEquals(1, inventory.size());
         assertFalse(inventory.contains(potHp));
 
-        // Karakter dengan HP 0 tidak dapat memakai consumable dan item tidak hilang
         hero.takeDamage(999);
         assertEquals(0, hero.getHp());
         assertFalse(inventory.useItem(potMp, hero));
@@ -168,9 +161,9 @@ public class InventoryAndShopTest {
     @Test
     @DisplayName("5. Pasang, ganti (mengembalikan lama ke tas tanpa stack), dan lepas equipment (BSD §4.5)")
     void testEquipSwapAndUnequipBsdInvariant() {
-        hero.gainXP(100); // level 2
-        int baseAtk = hero.getAttack(); // 14 + 4 = 18
-        int baseInt = hero.getIntelligence(); // 4 + 1 = 5
+        hero.gainXP(100);
+        int baseAtk = hero.getAttack();
+        int baseInt = hero.getIntelligence();
 
         Equipment sword = new Equipment("IRON_SWORD", "Iron Sword", 100, EquipSlot.WEAPON, 0, 5, 0);
         Equipment steelBlade = new Equipment("STEEL_BLADE", "Steel Blade", 200, EquipSlot.WEAPON, 0, 12, 0);
@@ -178,15 +171,13 @@ public class InventoryAndShopTest {
         inventory.addItem(steelBlade);
         assertEquals(2, inventory.size());
 
-        // Pasang sword -> keluar dari items, masuk ke equipped
         inventory.equip(sword, hero);
         assertEquals(baseAtk + 5, hero.getAttack());
         assertTrue(sword.isEquipped());
         assertSame(sword, inventory.getEquipped(EquipSlot.WEAPON));
         assertFalse(inventory.contains(sword));
-        assertEquals(1, inventory.size()); // hanya steelBlade di tas
+        assertEquals(1, inventory.size());
 
-        // Ganti ke steelBlade -> sword kembali ke items, steelBlade masuk ke equipped tanpa stack
         inventory.equip(steelBlade, hero);
         assertEquals(baseAtk + 12, hero.getAttack());
         assertFalse(sword.isEquipped());
@@ -195,7 +186,6 @@ public class InventoryAndShopTest {
         assertTrue(inventory.getItems().contains(sword));
         assertEquals(1, inventory.size());
 
-        // Unequip -> steelBlade kembali ke tas dan stat kembali ke base
         inventory.unequip(EquipSlot.WEAPON, hero);
         assertNull(inventory.getEquipped(EquipSlot.WEAPON));
         assertFalse(steelBlade.isEquipped());
@@ -217,7 +207,7 @@ public class InventoryAndShopTest {
         int baseAtk = hero.getAttack() - 4;
         int baseInt = hero.getIntelligence() - 2;
 
-        inventory.addGold(1000); // cukup untuk +1..+5 (50+100+150+200+250 = 750)
+        inventory.addGold(1000);
         int expectedGold = 1000;
         for (int level = 1; level <= Equipment.MAX_UPGRADE_LEVEL; level++) {
             int expectedCost = 50 * level;
@@ -231,19 +221,16 @@ public class InventoryAndShopTest {
             assertEquals(4 + level, sword.getBonusAtk());
             assertEquals(2 + level, sword.getBonusInt());
 
-            // Stat karakter langsung bertambah sebesar selisihnya
             assertEquals(baseMaxHp + sword.getBonusHp(), hero.getMaxHp());
             assertEquals(baseAtk + sword.getBonusAtk(), hero.getAttack());
             assertEquals(baseInt + sword.getBonusInt(), hero.getIntelligence());
         }
 
-        // Upgrade level ke-6 wajib ditolak tanpa memotong gold
         assertFalse(sword.canUpgrade());
         assertThrows(IllegalStateException.class, () -> shop.upgradeEquipment(sword, hero));
         assertEquals(Equipment.MAX_UPGRADE_LEVEL, sword.getUpgradeLevel());
         assertEquals(expectedGold, inventory.getGold());
 
-        // Unequip setelah upgrade membatalkan seluruh bonus ter-upgrade dengan presisi
         inventory.unequip(EquipSlot.WEAPON, hero);
         assertEquals(baseMaxHp, hero.getMaxHp());
         assertEquals(baseAtk, hero.getAttack());
@@ -253,7 +240,7 @@ public class InventoryAndShopTest {
     @Test
     @DisplayName("7. Membeli beberapa item sejenis menempati slot terpisah & menjual item terpasang saat tas penuh")
     void testDuplicateItemSlotsAndSellingEquippedWhenBagFull() {
-        hero.gainXP(100); // level 2
+        hero.gainXP(100);
         inventory.addGold(500);
 
         Item potHp = shop.findById("POT_HP");
@@ -262,7 +249,6 @@ public class InventoryAndShopTest {
         assertEquals(2, inventory.size());
         assertNotSame(inventory.getItems().get(0), inventory.getItems().get(1));
 
-        // Beli 2 Iron Sword, pasang satu, isi penuh tas, lalu jual pedang yang terpasang
         Item catalogSword = shop.findById("IRON_SWORD");
         shop.buy(catalogSword, hero);
         shop.buy(catalogSword, hero);
@@ -272,20 +258,17 @@ public class InventoryAndShopTest {
         inventory.equip(sword1, hero);
 
         int atkWithSword = hero.getAttack();
-        // Isi sisa tas hingga penuh (3 -> 20)
         for (int i = inventory.size(); i < inventory.getCapacity(); i++) {
             inventory.addItem(new Consumable("FILL_" + i, "Filler " + i, 10, EffectType.HEAL_HP, 5));
         }
         assertTrue(inventory.isFull());
 
-        // Menjual sword2 (cadangan di tas) tidak melepas sword1 yang sedang dipakai
         int earnedBackup = shop.sell(sword2, hero);
         assertEquals(50, earnedBackup);
         assertTrue(sword1.isEquipped());
         assertSame(sword1, inventory.getEquipped(EquipSlot.WEAPON));
         assertEquals(atkWithSword, hero.getAttack());
 
-        // Isi lagi 1 slot hingga 20/20 penuh, lalu jual sword1 yang sedang terpasang
         inventory.addItem(new Consumable("FILL_LAST", "Filler Last", 10, EffectType.HEAL_HP, 5));
         assertTrue(inventory.isFull());
 
@@ -300,7 +283,7 @@ public class InventoryAndShopTest {
     @DisplayName("8. Serialisasi Inventory & Shop (katalog transient dimuat ulang via loadDefaultCatalog)")
     void testSerializationAndTransientShopCatalog() throws Exception {
         Mage mage = new Mage("Merlin");
-        mage.gainXP(100); // level 2
+        mage.gainXP(100);
         Inventory mageInv = mage.getInventory();
         mageInv.addGold(300);
 
@@ -320,10 +303,9 @@ public class InventoryAndShopTest {
             Mage loadedMage = (Mage) ois.readObject();
             Shop loadedShop = (Shop) ois.readObject();
 
-            // Simulasi GameState.rewire()
             loadedShop.loadDefaultCatalog();
 
-            assertEquals(6, loadedShop.getCatalog().size());
+            assertEquals(53, loadedShop.getCatalog().size());
             assertEquals(1, loadedMage.getInventory().size());
             Equipment loadedStaff = loadedMage.getInventory().getEquipped(EquipSlot.WEAPON);
             assertNotNull(loadedStaff);
@@ -343,10 +325,8 @@ public class InventoryAndShopTest {
         inventory.addItem(armor);
         inventory.equip(armor, hero);
 
-        // Item yang sedang terpasang tidak boleh ditambahkan lagi ke items (BSD §4.5)
         assertThrows(IllegalArgumentException.class, () -> inventory.addItem(armor));
 
-        // Upgrade equipment yang tidak dimiliki atau template katalog ditolak tanpa memotong gold
         inventory.addGold(500);
         Equipment unowned = new Equipment("FOREIGN", "Foreign Blade", 100, EquipSlot.WEAPON, 0, 5, 0);
         assertThrows(IllegalArgumentException.class, () -> shop.upgradeEquipment(unowned, hero));
@@ -354,18 +334,15 @@ public class InventoryAndShopTest {
                 () -> shop.upgradeEquipment((Equipment) shop.findById("LEATHER_ARMOR"), hero));
         assertEquals(500, inventory.getGold());
 
-        // Upgrade gagal saat gold kurang bersifat atomik
-        inventory.spendGold(470); // sisa 30 gold, butuh 50 gold
+        inventory.spendGold(470);
         assertThrows(InsufficientGoldException.class, () -> shop.upgradeEquipment(armor, hero));
         assertEquals(0, armor.getUpgradeLevel());
         assertEquals(20, armor.getBonusHp());
         assertEquals(30, inventory.getGold());
 
-        // Menjual item tidak dimiliki mengembalikan 0; harga ganjil dibulatkan ke bawah (floor 50%)
         assertEquals(0, shop.sell(unowned, hero));
         assertEquals(30, inventory.getGold());
 
-        // Unequip saat tas penuh (20/20) ditolak secara atomik tanpa melepas equipment atau mengubah stat
         int maxHpWhileEquipped = hero.getMaxHp();
         for (int i = 0; i < inventory.getCapacity(); i++) {
             inventory.addItem(new Consumable("PAD_" + i, "Pad " + i, 10, EffectType.HEAL_HP, 5));
@@ -376,7 +353,6 @@ public class InventoryAndShopTest {
         assertTrue(armor.isEquipped());
         assertEquals(maxHpWhileEquipped, hero.getMaxHp());
 
-        // Menjual armor terpasang (harga 15 -> floor 7 gold) tetap berhasil meski tas 20/20
         assertEquals(7, shop.sell(armor, hero));
         assertNull(inventory.getEquipped(EquipSlot.ARMOR));
         assertFalse(armor.isEquipped());
@@ -387,7 +363,6 @@ public class InventoryAndShopTest {
     @Test
     @DisplayName("10. Beli saat tas penuh atomik, RESTORE_MP/XP_BOOST, useItem equipment, dan upgrade non-zero only")
     void testBuyWhenFullConsumableEffectsUseEquipmentAndPartialStatUpgrade() {
-        // Isi penuh tas 20/20 lalu coba beli -> ditolak tanpa memotong gold
         inventory.addGold(500);
         for (int i = 0; i < inventory.getCapacity(); i++) {
             inventory.addItem(new Consumable("FULL_" + i, "Full " + i, 10, EffectType.HEAL_HP, 5));
@@ -396,12 +371,10 @@ public class InventoryAndShopTest {
         assertEquals(500, inventory.getGold());
         assertEquals(20, inventory.size());
 
-        // Kosongkan tas untuk uji RESTORE_MP, XP_BOOST, useItem(Equipment), dan upgrade stat parsial
         for (Item item : inventory.getItems()) {
             inventory.removeItem(item);
         }
 
-        // Uji RESTORE_MP dengan Mage yang kehilangan MP lewat skill
         Mage mage = new Mage("Lyra");
         Inventory mageInv = mage.getInventory();
         mageInv.addGold(300);
@@ -414,14 +387,13 @@ public class InventoryAndShopTest {
             @Override public int specialAbility() { return 0; }
             @Override public boolean chooseAction() { return false; }
         };
-        mage.useSkill(0, dummy); // Fireball: -15 MP (60 -> 45)
+        mage.useSkill(0, dummy);
         assertEquals(45, mage.getMp());
         Item potMp = mageInv.getItems().get(0);
         assertTrue(mageInv.useItem(potMp, mage));
-        assertEquals(60, mage.getMp()); // clamped at maxMp
+        assertEquals(60, mage.getMp());
         assertFalse(mageInv.contains(potMp));
 
-        // Uji XP_BOOST menaikkan XP hingga naik level
         Item boost1 = mageInv.getItems().get(0);
         Item boost2 = mageInv.getItems().get(1);
         assertTrue(mageInv.useItem(boost1, mage));
@@ -432,20 +404,18 @@ public class InventoryAndShopTest {
         assertEquals(0, mage.getXp());
         assertEquals(0, mageInv.size());
 
-        // Uji useItem(Equipment): ditolak saat level kurang, berhasil saat level cukup
         Equipment lvl2Sword = new Equipment("LVL2_SWD", "Lv2 Sword", "Weapon", 100, Rarity.COMMON, 2,
                 EquipSlot.WEAPON, 0, 5, 0);
         inventory.addItem(lvl2Sword);
-        assertFalse(inventory.useItem(lvl2Sword, hero)); // hero masih level 1
+        assertFalse(inventory.useItem(lvl2Sword, hero));
         assertTrue(inventory.contains(lvl2Sword));
         assertNull(inventory.getEquipped(EquipSlot.WEAPON));
 
-        hero.gainXP(100); // level 2
+        hero.gainXP(100);
         assertTrue(inventory.useItem(lvl2Sword, hero));
         assertSame(lvl2Sword, inventory.getEquipped(EquipSlot.WEAPON));
         assertFalse(inventory.contains(lvl2Sword));
 
-        // Uji upgrade non-zero only: LEATHER_ARMOR (HP=30, ATK=0, INT=0) -> hanya HP yang naik +5
         shop.buy(shop.findById("LEATHER_ARMOR"), hero);
         Equipment armor = (Equipment) inventory.getItems().get(0);
         shop.upgradeEquipment(armor, hero);
@@ -461,19 +431,17 @@ public class InventoryAndShopTest {
     @Test
     @DisplayName("11. Proteksi identitas objek: tolak equip/sell template katalog, duplikat aman, dan tolak item terpasang karakter lain")
     void testObjectIdentityCatalogProtectionAndDuplicateSafety() {
-        hero.gainXP(100); // level 2
+        hero.gainXP(100);
         inventory.addGold(500);
 
         Equipment catalogArmor = (Equipment) shop.findById("LEATHER_ARMOR");
         Equipment catalogSword = (Equipment) shop.findById("IRON_SWORD");
 
-        // Template katalog tidak boleh bisa dipasang gratis lewat equip() ataupun use()
         assertThrows(IllegalArgumentException.class, () -> inventory.equip(catalogArmor, hero));
         assertFalse(catalogArmor.use(hero));
         assertFalse(catalogArmor.isEquipped());
         assertNull(inventory.getEquipped(EquipSlot.ARMOR));
 
-        // Beli 2 Iron Sword, pasang dan upgrade sword1, biarkan sword2 di tas
         shop.buy(catalogSword, hero);
         shop.buy(catalogSword, hero);
         Equipment sword1 = (Equipment) inventory.getItems().get(0);
@@ -481,7 +449,6 @@ public class InventoryAndShopTest {
         inventory.equip(sword1, hero);
         shop.upgradeEquipment(sword1, hero);
 
-        // contains/useItem/removeItem pada sword1 yang terpasang tidak boleh menyentuh sword2 di tas
         assertFalse(inventory.contains(sword1));
         assertTrue(inventory.contains(sword2));
         assertFalse(inventory.useItem(sword1, hero));
@@ -490,7 +457,6 @@ public class InventoryAndShopTest {
         assertFalse(inventory.removeItem(sword1));
         assertTrue(inventory.contains(sword2));
 
-        // Menjual template katalog atau salinan asing tidak boleh menjual sword1 maupun sword2
         int goldBefore = inventory.getGold();
         assertEquals(0, shop.sell(catalogSword, hero));
         Equipment foreignCopy = new Equipment("IRON_SWORD", "Iron Sword", 100, EquipSlot.WEAPON, 0, 5, 0);
@@ -499,13 +465,11 @@ public class InventoryAndShopTest {
         assertTrue(inventory.contains(sword2));
         assertEquals(goldBefore, inventory.getGold());
 
-        // Menjual sword1 dua kali hanya menjual sword1, tidak menyentuh sword2
         assertEquals(50, shop.sell(sword1, hero));
         assertEquals(0, shop.sell(sword1, hero));
         assertNull(inventory.getEquipped(EquipSlot.WEAPON));
         assertTrue(inventory.contains(sword2));
 
-        // Equipment yang terpasang di karakter lain tidak boleh ditambahkan ke inventory hero
         Mage other = new Mage("Vivi");
         other.getInventory().addGold(200);
         shop.buy(catalogArmor, other);
@@ -525,7 +489,6 @@ public class InventoryAndShopTest {
         assertThrows(NullPointerException.class, () -> inventory.unequip(null, hero));
         assertThrows(NullPointerException.class, () -> inventory.unequip(EquipSlot.WEAPON, null));
 
-        // Equipment yang sudah di-upgrade tidak boleh bisa dibeli ulang lewat Shop.buy
         inventory.addGold(500);
         shop.buy(shop.findById("LEATHER_ARMOR"), hero);
         Equipment upgradedArmor = (Equipment) inventory.getItems().get(0);
@@ -535,7 +498,6 @@ public class InventoryAndShopTest {
         assertEquals(goldAfterUpgrade, inventory.getGold());
         assertEquals(1, inventory.size());
 
-        // Subclass Item non-Consumable/Equipment yang sudah ada di tas ditolak sebelum gold dipotong
         Item customRelic = new Item("RELIC_1", "Ancient Relic", "Relic", 40, Rarity.EPIC, 1) {
             private static final long serialVersionUID = 1L;
         };
@@ -543,7 +505,6 @@ public class InventoryAndShopTest {
         assertThrows(IllegalArgumentException.class, () -> shop.buy(customRelic, hero));
         assertEquals(goldAfterUpgrade, inventory.getGold());
 
-        // Atomisitas swap saat equipment baru memicu overflow stat: state tidak berubah
         Equipment normalSword = new Equipment("NORM_SWD", "Normal Sword", 50, EquipSlot.WEAPON, 0, 5, 0);
         Equipment overflowSword = new Equipment("OVF_SWD", "Overflow Sword", 50, EquipSlot.WEAPON, 0, Integer.MAX_VALUE, 0);
         inventory.addItem(normalSword);
@@ -565,7 +526,6 @@ public class InventoryAndShopTest {
     @Test
     @DisplayName("13. Deserialisasi Inventory M1 tanpa field equipped, round-trip modern, dan penolakan stream invalid")
     void testLegacyModuleOneInventoryDeserializationAndValidation() throws Exception {
-        // Fixture inventory-m1.b64 diserialisasi dari commit historis M1: d277f6e21ebcaf3e7ee660fcea6a90461aa68c88
         byte[] legacyBytes;
         try (InputStream stream = InventoryAndShopTest.class.getResourceAsStream("inventory-m1.b64")) {
             assertNotNull(stream, "Resource inventory-m1.b64 harus tersedia.");
@@ -586,7 +546,6 @@ public class InventoryAndShopTest {
         assertNull(legacyInv.getEquipped(EquipSlot.WEAPON));
         assertNull(legacyInv.getEquipped(EquipSlot.ACCESSORY));
 
-        // Mutasi setelah deserialisasi M1: addItem, equip, unequip, dan round-trip modern
         Equipment armor = new Equipment("LEATHER_ARMOR", "Leather Armor", 80, EquipSlot.ARMOR, 30, 0, 0);
         legacyInv.addItem(armor);
         assertEquals(1, legacyInv.size());
@@ -605,7 +564,6 @@ public class InventoryAndShopTest {
         assertNotNull(roundTripped.getEquipped(EquipSlot.ARMOR));
         assertTrue(roundTripped.getEquipped(EquipSlot.ARMOR).isEquipped());
 
-        // Format modern dengan gear +5 terpasang dan duplikat di tas
         hero.gainXP(100);
         inventory.addGold(2000);
         shop.buy(shop.findById("IRON_SWORD"), hero);
@@ -624,12 +582,10 @@ public class InventoryAndShopTest {
         assertNotSame(modernCopy.getEquipped(EquipSlot.WEAPON), modernCopy.getItems().get(0));
         assertSame(swordBag, inventory.getItems().get(0));
 
-        // Tolak stream modern dengan field equipped eksplisit null
         Inventory nullEquipped = new Inventory();
         setPrivateField(nullEquipped, "equipped", null);
         assertThrows(InvalidObjectException.class, () -> serializeRoundTrip(nullEquipped));
 
-        // Tolak items null, gold negatif, kapasitas di luar batas, dan ukuran melebihi kapasitas
         Inventory nullItems = new Inventory();
         setPrivateField(nullItems, "items", null);
         assertThrows(InvalidObjectException.class, () -> serializeRoundTrip(nullItems));
@@ -657,7 +613,7 @@ public class InventoryAndShopTest {
     @Test
     @DisplayName("14. Swap equipment atomik menjepit HP satu kali ke maks akhir tanpa heal")
     void testAtomicEquipmentSwapClampsHpOnceWithoutHealing() {
-        hero.gainXP(100); // Warrior Lv2: base maxHp 140, hp 140
+        hero.gainXP(100);
         assertEquals(140, hero.getMaxHp());
         assertEquals(140, hero.getHp());
 
@@ -665,19 +621,17 @@ public class InventoryAndShopTest {
         Equipment armorB = new Equipment("LEATHER_ARMOR", "Leather Armor", 80, EquipSlot.ARMOR, 30, 0, 0);
         Equipment armorPlus5 = new Equipment("LEATHER_ARMOR", "Leather Armor", 80, EquipSlot.ARMOR, 30, 0, 0);
         for (int i = 0; i < Equipment.MAX_UPGRADE_LEVEL; i++) {
-            armorPlus5.upgrade(); // +55 HP
+            armorPlus5.upgrade();
         }
         inventory.addItem(armorA);
         inventory.addItem(armorB);
         inventory.addItem(armorPlus5);
 
-        // Pasang armorA dan pulihkan penuh -> 170/170
         inventory.equip(armorA, hero);
         hero.heal(30);
         assertEquals(170, hero.getMaxHp());
         assertEquals(170, hero.getHp());
 
-        // Swap armor sama kuat (identik) -> tetap 170/170, tidak turun ke 140/170
         inventory.equip(armorB, hero);
         assertEquals(170, hero.getMaxHp());
         assertEquals(170, hero.getHp());
@@ -689,20 +643,17 @@ public class InventoryAndShopTest {
         assertEquals(2, inventory.size());
         assertSame(armorA, inventory.getItems().get(1));
 
-        // Swap ke armor lebih kuat (+55 HP) -> 170/195 tanpa heal
         inventory.equip(armorPlus5, hero);
         assertEquals(195, hero.getMaxHp());
         assertEquals(170, hero.getHp());
         assertSame(armorPlus5, inventory.getEquipped(EquipSlot.ARMOR));
 
-        // HP penuh 195/195 lalu swap ke lebih lemah (+30 HP) -> 170/170
         hero.heal(25);
         assertEquals(195, hero.getHp());
         inventory.equip(armorA, hero);
         assertEquals(170, hero.getMaxHp());
         assertEquals(170, hero.getHp());
 
-        // Terluka 150/195 lalu swap ke lebih lemah (+30 HP) -> 150/170
         inventory.equip(armorPlus5, hero);
         hero.heal(25);
         hero.takeDamage(45);
@@ -712,14 +663,12 @@ public class InventoryAndShopTest {
         assertEquals(170, hero.getMaxHp());
         assertEquals(150, hero.getHp());
 
-        // HP 1 pada 1/195 lalu swap ke +30 HP -> 1/170
         inventory.equip(armorPlus5, hero);
         hero.setHpToOne();
         inventory.equip(armorA, hero);
         assertEquals(170, hero.getMaxHp());
         assertEquals(1, hero.getHp());
 
-        // Swap dengan bonus campuran (HP + ATK + INT) dan swap berulang
         Equipment relic1 = new Equipment("REL_1", "Relic A", 100, EquipSlot.ACCESSORY, 20, 4, 3);
         Equipment relic2 = new Equipment("REL_2", "Relic B", 100, EquipSlot.ACCESSORY, 10, 6, 1);
         inventory.addItem(relic1);
@@ -739,7 +688,6 @@ public class InventoryAndShopTest {
         assertEquals(baseAtk + 6, hero.getAttack());
         assertEquals(baseInt + 1, hero.getIntelligence());
 
-        // Swap saat tas penuh 20/20 tetap berhasil tanpa melebihi kapasitas
         while (!inventory.isFull()) {
             inventory.addItem(new Consumable("FILL_" + inventory.size(), "Fill", 10, EffectType.HEAL_HP, 5));
         }
@@ -750,7 +698,7 @@ public class InventoryAndShopTest {
         assertSame(relic1, inventory.getEquipped(EquipSlot.ACCESSORY));
         assertTrue(inventory.contains(relic2));
         assertEquals(190, hero.getMaxHp());
-        assertEquals(180, hero.getHp()); // tidak heal saat naik ke 190
+        assertEquals(180, hero.getHp());
     }
 
     private static Inventory serializeRoundTrip(Inventory source) throws Exception {

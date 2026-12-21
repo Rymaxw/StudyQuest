@@ -10,6 +10,7 @@ import com.studyquest.quest.QuestManager;
 import com.studyquest.quest.QuestStatus;
 import com.studyquest.quest.WeeklyQuest;
 import com.studyquest.system.GameController;
+import javafx.beans.property.ReadOnlyObjectWrapper;
 import javafx.beans.property.SimpleStringProperty;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -20,9 +21,11 @@ import javafx.scene.control.ButtonType;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
+import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
+import javafx.scene.image.ImageView;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -98,12 +101,42 @@ public final class QuestBoardPanel implements Panel {
 
         sheet.getChildren().addAll(header, filterBar, questTable, statusLabel);
         view.getChildren().add(sheet);
+        view.getStyleClass().add("scene-quest-board");
+        SceneBackdrop.install(view, SceneBackdrop.Art.STUDY, true);
     }
 
     private void configureTable() {
         questTable.setId("quest-table");
         questTable.setColumnResizePolicy(TableView.CONSTRAINED_RESIZE_POLICY_FLEX_LAST_COLUMN);
         questTable.setPlaceholder(new Label("Belum ada quest. Klik Tambah Quest untuk mencatat tugas kuliahmu."));
+
+        TableColumn<Quest, JournalArt.Banner> bannerCol = new TableColumn<>("Panji");
+        bannerCol.setMinWidth(116);
+        bannerCol.setPrefWidth(116);
+        bannerCol.setMaxWidth(116);
+        bannerCol.setSortable(false);
+        bannerCol.setResizable(false);
+        bannerCol.setCellValueFactory(data -> new ReadOnlyObjectWrapper<>(JournalArt.bannerFor(data.getValue())));
+        bannerCol.setCellFactory(col -> new TableCell<>() {
+            {
+                getStyleClass().add("quest-banner-cell");
+                setAlignment(Pos.CENTER);
+            }
+
+            @Override
+            protected void updateItem(JournalArt.Banner banner, boolean empty) {
+                super.updateItem(banner, empty);
+                setText(null);
+                if (empty || banner == null) {
+                    setGraphic(null);
+                    setAccessibleText(null);
+                    return;
+                }
+                ImageView view = JournalArt.createCompactBannerView(banner, 96, 28);
+                setGraphic(view);
+                setAccessibleText(banner.accessibleLabel());
+            }
+        });
 
         TableColumn<Quest, String> titleCol = new TableColumn<>("Judul");
         titleCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getTitle()));
@@ -123,7 +156,7 @@ public final class QuestBoardPanel implements Panel {
         TableColumn<Quest, String> progressCol = new TableColumn<>("Progres");
         progressCol.setCellValueFactory(data -> new SimpleStringProperty(formatProgress(data.getValue())));
 
-        questTable.getColumns().addAll(titleCol, typeCol, diffCol, deadlineCol, statusCol, progressCol);
+        questTable.getColumns().addAll(bannerCol, titleCol, typeCol, diffCol, deadlineCol, statusCol, progressCol);
 
         questTable.setRowFactory(table -> {
             TableRow<Quest> row = new TableRow<>() {
@@ -196,6 +229,7 @@ public final class QuestBoardPanel implements Panel {
             }
         }
         questTable.getItems().setAll(filtered);
+        questTable.refresh();
         updateActionButtons();
     }
 
