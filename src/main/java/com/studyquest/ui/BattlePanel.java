@@ -52,6 +52,7 @@ public final class BattlePanel implements Panel {
         this.controller = controller;
         this.router = router;
         root.setId("battle-panel");
+        root.getStyleClass().add("battle-panel");
         root.setPadding(new Insets(24));
         root.setSpacing(14);
         status.getStyleClass().add("status");
