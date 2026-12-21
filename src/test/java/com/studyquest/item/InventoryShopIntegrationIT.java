@@ -25,7 +25,6 @@ import com.studyquest.system.GameState;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** Uji integrasi facade GameController Modul 3, atomisitas rollback, dan persistensi FileDataRepository. */
 class InventoryShopIntegrationIT {
     @TempDir Path folder;
 
@@ -36,7 +35,6 @@ class InventoryShopIntegrationIT {
         controller.register("m3player", "secret123");
         controller.createCharacter("Warrior", "Ksatria");
 
-        // Validasi penolakan beli: ID kosong/asing, gold kurang, level kurang
         assertThrows(IllegalArgumentException.class, () -> controller.buyItem(null));
         assertThrows(IllegalArgumentException.class, () -> controller.buyItem("  "));
         assertThrows(IllegalArgumentException.class, () -> controller.buyItem("UNKNOWN_ID"));
@@ -46,7 +44,6 @@ class InventoryShopIntegrationIT {
         controller.saveNow();
         assertThrows(IllegalArgumentException.class, () -> controller.buyItem("IRON_SWORD"));
 
-        // Beli consumable, pakai HP/MP/XP boost (naik ke Lv 2)
         controller.buyItem("POT_HP");
         controller.buyItem("POT_MP");
         controller.buyItem("XP_BOOST");
@@ -69,7 +66,6 @@ class InventoryShopIntegrationIT {
         assertEquals(2, hero(controller).getLevel());
         assertEquals(0, hero(controller).getInventory().size());
 
-        // Beli equipment di Lv 2, pasang, tukar saat tas penuh, tolak unequip saat penuh, jual item terpasang saat penuh
         controller.buyItem("IRON_SWORD");
         controller.buyItem("MAGE_STAFF");
         controller.buyItem("LEATHER_ARMOR");
@@ -89,7 +85,6 @@ class InventoryShopIntegrationIT {
         controller.equip(leatherArmor);
         assertEquals(baseMaxHp + 30, hero(controller).getMaxHp());
 
-        // Isi tas sampai 20/20 (saat ini ada 1 item di tas: MAGE_STAFF)
         while (!hero(controller).getInventory().isFull()) {
             hero(controller).getInventory().addItem(new Consumable("PAD_" + hero(controller).getInventory().size(),
                     "Pad", 10, EffectType.HEAL_HP, 5));
@@ -97,12 +92,10 @@ class InventoryShopIntegrationIT {
         controller.saveNow();
         assertTrue(hero(controller).getInventory().isFull());
 
-        // Beli saat penuh ditolak secara atomik
         int goldBeforeFullBuy = hero(controller).getInventory().getGold();
         assertThrows(InventoryFullException.class, () -> controller.buyItem("POT_HP"));
         assertEquals(goldBeforeFullBuy, hero(controller).getInventory().getGold());
 
-        // Swap equipment saat tas penuh tetap berhasil (size tetap 20)
         Equipment mageStaff = (Equipment) hero(controller).getInventory().getItems().get(0);
         controller.equip(mageStaff);
         assertEquals(baseAtk, hero(controller).getAttack());
@@ -110,11 +103,9 @@ class InventoryShopIntegrationIT {
         assertEquals("MAGE_STAFF", hero(controller).getInventory().getEquipped(EquipSlot.WEAPON).getId());
         assertEquals(20, hero(controller).getInventory().size());
 
-        // Unequip saat penuh ditolak atomik
         assertThrows(InventoryFullException.class, () -> controller.unequip(EquipSlot.WEAPON));
         assertEquals("MAGE_STAFF", hero(controller).getInventory().getEquipped(EquipSlot.WEAPON).getId());
 
-        // Jual item terpasang saat tas penuh berhasil (+50 Gold, stat INT kembali dasar)
         int goldBeforeSell = hero(controller).getInventory().getGold();
         int earnedEquipped = controller.sellItem(hero(controller).getInventory().getEquipped(EquipSlot.WEAPON));
         assertEquals(50, earnedEquipped);
@@ -122,12 +113,10 @@ class InventoryShopIntegrationIT {
         assertEquals(baseInt, hero(controller).getIntelligence());
         assertEquals(goldBeforeSell + 50, hero(controller).getInventory().getGold());
 
-        // Jual 1 filler di tas -> slot jadi 19/20, lalu unequip + equip ulang
         int earnedBag = controller.sellItem(hero(controller).getInventory().getItems().get(0));
         assertEquals(5, earnedBag);
         assertEquals(19, hero(controller).getInventory().size());
 
-        // Upgrade armor terpasang dari +0 ke +5 -> maxHp naik +5 per level (+25 total)
         for (int lvl = 1; lvl <= Equipment.MAX_UPGRADE_LEVEL; lvl++) {
             Equipment equippedArmor = hero(controller).getInventory().getEquipped(EquipSlot.ARMOR);
             controller.upgradeEquipment(equippedArmor);
@@ -138,7 +127,6 @@ class InventoryShopIntegrationIT {
         assertThrows(IllegalStateException.class,
                 () -> controller.upgradeEquipment(hero(controller).getInventory().getEquipped(EquipSlot.ARMOR)));
 
-        // Upgrade equipment di tas (IRON_SWORD) ke +2 -> stat karakter tidak berubah sebelum dipasang
         Equipment bagSword = findEquipmentById(hero(controller).getInventory().getItems(), "IRON_SWORD");
         assertNotNull(bagSword);
         controller.upgradeEquipment(bagSword);
@@ -149,7 +137,6 @@ class InventoryShopIntegrationIT {
         assertEquals(7, bagSword.getBonusAtk());
         assertEquals(baseAtk, hero(controller).getAttack());
 
-        // Perluasan tas dari 20 ke 25 lalu tolak 26
         for (int expectedCap = 21; expectedCap <= Inventory.MAX_CAPACITY; expectedCap++) {
             controller.buyBagExpansion();
             assertEquals(expectedCap, hero(controller).getInventory().getCapacity());
@@ -158,7 +145,6 @@ class InventoryShopIntegrationIT {
         assertThrows(IllegalArgumentException.class, controller::buyBagExpansion);
         assertEquals(goldAtMaxCap, hero(controller).getInventory().getGold());
 
-        // Persistensi logout -> login ulang lewat FileDataRepository + rewire()
         int finalGold = hero(controller).getInventory().getGold();
         int finalMaxHp = hero(controller).getMaxHp();
         int finalBagSize = hero(controller).getInventory().size();
@@ -175,7 +161,7 @@ class InventoryShopIntegrationIT {
         assertNotNull(reloadedArmor);
         assertEquals(5, reloadedArmor.getUpgradeLevel());
         assertEquals(55, reloadedArmor.getBonusHp());
-        assertEquals(6, reopened.getState().getShop().getCatalog().size());
+        assertEquals(53, reopened.getState().getShop().getCatalog().size());
     }
 
     @Test
@@ -187,19 +173,16 @@ class InventoryShopIntegrationIT {
         hero(controller).getInventory().addGold(1000);
         controller.saveNow();
 
-        // Beli 2 POT_HP dan 2 IRON_SWORD
         controller.buyItem("POT_HP");
         controller.buyItem("POT_HP");
         controller.buyItem("IRON_SWORD");
         controller.buyItem("IRON_SWORD");
 
-        // Upgrade hanya IRON_SWORD kedua (indeks 3) dua kali -> indeks 2 tetap +0
         controller.upgradeEquipment((Equipment) hero(controller).getInventory().getItems().get(3));
         controller.upgradeEquipment((Equipment) hero(controller).getInventory().getItems().get(3));
         assertEquals(0, ((Equipment) hero(controller).getInventory().getItems().get(2)).getUpgradeLevel());
         assertEquals(2, ((Equipment) hero(controller).getInventory().getItems().get(3)).getUpgradeLevel());
 
-        // Pasang hanya IRON_SWORD kedua (+2) -> yang terpasang harus +2, yang di tas tetap +0
         int baseAtk = hero(controller).getAttack();
         controller.equip((Equipment) hero(controller).getInventory().getItems().get(3));
         Equipment equipped = hero(controller).getInventory().getEquipped(EquipSlot.WEAPON);
@@ -208,18 +191,15 @@ class InventoryShopIntegrationIT {
         assertEquals(baseAtk + 7, hero(controller).getAttack());
         assertEquals(0, ((Equipment) hero(controller).getInventory().getItems().get(2)).getUpgradeLevel());
 
-        // Jual IRON_SWORD +0 di tas -> tidak menyentuh yang +2 di slot WEAPON
         int earned = controller.sellItem(hero(controller).getInventory().getItems().get(2));
         assertEquals(50, earned);
         assertEquals(2, hero(controller).getInventory().getEquipped(EquipSlot.WEAPON).getUpgradeLevel());
 
-        // Pakai POT_HP kedua (indeks 1) -> tinggal 1 POT_HP
         hero(controller).takeDamage(20);
         controller.saveNow();
         assertTrue(controller.useItem(hero(controller).getInventory().getItems().get(1)));
         assertEquals(1, hero(controller).getInventory().size());
 
-        // No-op & validasi argumen invalid
         assertEquals(0, controller.sellItem(null));
         assertEquals(0, controller.sellItem(controller.getState().getShop().findById("POT_HP")));
         assertFalse(controller.useItem(null));
@@ -285,7 +265,6 @@ class InventoryShopIntegrationIT {
         hero(controller).takeDamage(40);
         controller.saveNow();
 
-        // 1. buyItem gagal simpan
         int gold = hero(controller).getInventory().getGold();
         int size = hero(controller).getInventory().size();
         repo.failNextSave = true;
@@ -293,21 +272,18 @@ class InventoryShopIntegrationIT {
         assertEquals(gold, hero(controller).getInventory().getGold());
         assertEquals(size, hero(controller).getInventory().size());
 
-        // 2. sellItem gagal simpan
         Item pot = hero(controller).getInventory().getItems().get(0);
         repo.failNextSave = true;
         assertThrows(UncheckedIOException.class, () -> controller.sellItem(pot));
         assertEquals(gold, hero(controller).getInventory().getGold());
         assertEquals(size, hero(controller).getInventory().size());
 
-        // 3. useItem gagal simpan
         int hp = hero(controller).getHp();
         repo.failNextSave = true;
         assertThrows(UncheckedIOException.class, () -> controller.useItem(pot));
         assertEquals(hp, hero(controller).getHp());
         assertEquals(size, hero(controller).getInventory().size());
 
-        // 4. equip gagal simpan
         Equipment sword = (Equipment) hero(controller).getInventory().getItems().get(1);
         int atk = hero(controller).getAttack();
         repo.failNextSave = true;
@@ -315,14 +291,12 @@ class InventoryShopIntegrationIT {
         assertNull(hero(controller).getInventory().getEquipped(EquipSlot.WEAPON));
         assertEquals(atk, hero(controller).getAttack());
 
-        // 5. unequip gagal simpan
         int maxHp = hero(controller).getMaxHp();
         repo.failNextSave = true;
         assertThrows(UncheckedIOException.class, () -> controller.unequip(EquipSlot.ARMOR));
         assertNotNull(hero(controller).getInventory().getEquipped(EquipSlot.ARMOR));
         assertEquals(maxHp, hero(controller).getMaxHp());
 
-        // 6. upgradeEquipment gagal simpan
         Equipment equippedArmor = hero(controller).getInventory().getEquipped(EquipSlot.ARMOR);
         repo.failNextSave = true;
         assertThrows(UncheckedIOException.class, () -> controller.upgradeEquipment(equippedArmor));
@@ -330,13 +304,11 @@ class InventoryShopIntegrationIT {
         assertEquals(maxHp, hero(controller).getMaxHp());
         assertEquals(gold, hero(controller).getInventory().getGold());
 
-        // 7. buyBagExpansion gagal simpan
         repo.failNextSave = true;
         assertThrows(UncheckedIOException.class, controller::buyBagExpansion);
         assertEquals(20, hero(controller).getInventory().getCapacity());
         assertEquals(gold, hero(controller).getInventory().getGold());
 
-        // Percobaan ulang berhasil bersih
         controller.buyBagExpansion();
         assertEquals(21, hero(controller).getInventory().getCapacity());
     }
@@ -350,7 +322,6 @@ class InventoryShopIntegrationIT {
         hero(setup).getInventory().addGold(100);
         setup.saveNow();
 
-        // Simulasi save lama M1 (shop, stats, tracker null)
         GameState legacy = repo.load("legacyshop");
         for (String fieldName : new String[] {"shop", "stats", "tracker"}) {
             Field field = GameState.class.getDeclaredField(fieldName);
@@ -362,7 +333,7 @@ class InventoryShopIntegrationIT {
         GameController reopened = new GameController(repo);
         reopened.login("legacyshop", "secret123");
         assertNotNull(reopened.getState().getShop());
-        assertEquals(6, reopened.getState().getShop().getCatalog().size());
+        assertEquals(53, reopened.getState().getShop().getCatalog().size());
 
         reopened.buyItem("POT_MP");
         assertEquals(70, hero(reopened).getInventory().getGold());
@@ -375,7 +346,7 @@ class InventoryShopIntegrationIT {
         GameController controller = new GameController(repo);
         controller.register("swapctrl", "secret123");
         controller.createCharacter("Warrior", "Swapper");
-        hero(controller).gainXP(100); // Lv2: maxHp 140, hp 140
+        hero(controller).gainXP(100);
         hero(controller).getInventory().addGold(1500);
         controller.saveNow();
 
@@ -383,7 +354,7 @@ class InventoryShopIntegrationIT {
         controller.buyItem("LEATHER_ARMOR");
         Equipment armorZero = (Equipment) hero(controller).getInventory().getItems().get(0);
         controller.equip(armorZero);
-        hero(controller).heal(30); // 170/170
+        hero(controller).heal(30);
         controller.saveNow();
 
         for (int i = 0; i < Equipment.MAX_UPGRADE_LEVEL; i++) {
@@ -391,14 +362,12 @@ class InventoryShopIntegrationIT {
             controller.upgradeEquipment(bagArmor);
         }
 
-        // Swap ke +5 melalui controller.equip -> 170/195 tanpa heal
         Equipment armorPlus5 = (Equipment) hero(controller).getInventory().getItems().get(0);
         controller.equip(armorPlus5);
         assertEquals(195, hero(controller).getMaxHp());
         assertEquals(170, hero(controller).getHp());
         assertEquals(5, hero(controller).getInventory().getEquipped(EquipSlot.ARMOR).getUpgradeLevel());
 
-        // Pulihkan penuh 195/195 lalu gagal simpan saat swap ke +0 -> sesi & disk tetap +5 (195/195)
         hero(controller).heal(25);
         controller.saveNow();
         assertEquals(195, hero(controller).getHp());
@@ -414,20 +383,17 @@ class InventoryShopIntegrationIT {
         assertEquals(195, diskAfterFail.getUser().getCharacter().getHp());
         assertEquals(5, diskAfterFail.getUser().getCharacter().getInventory().getEquipped(EquipSlot.ARMOR).getUpgradeLevel());
 
-        // Retry swap ke +0 berhasil -> 170/170
         controller.equip((Equipment) hero(controller).getInventory().getItems().get(0));
         assertEquals(170, hero(controller).getMaxHp());
         assertEquals(170, hero(controller).getHp());
         assertEquals(0, hero(controller).getInventory().getEquipped(EquipSlot.ARMOR).getUpgradeLevel());
 
-        // Swap kembali ke +5 melalui controller.useItem -> 170/195 tanpa heal
         Equipment bagPlus5 = (Equipment) hero(controller).getInventory().getItems().get(0);
         assertTrue(controller.useItem(bagPlus5));
         assertEquals(195, hero(controller).getMaxHp());
         assertEquals(170, hero(controller).getHp());
         assertEquals(5, hero(controller).getInventory().getEquipped(EquipSlot.ARMOR).getUpgradeLevel());
 
-        // Logout & login ulang memverifikasi persistensi disk
         controller.logout();
         GameController reopened = new GameController(repo);
         reopened.login("swapctrl", "secret123");
@@ -479,7 +445,6 @@ class InventoryShopIntegrationIT {
         assertEquals(levelBeforeClaim, hero(controller).getLevel());
         assertEquals(sizeBeforeClaim, hero(controller).getInventory().size());
 
-        // Jual satu POT_HP (+15 gold) lalu logout/login
         int earned = controller.sellItem(hero(controller).getInventory().getItems().get(0));
         assertEquals(15, earned);
         assertEquals(19, hero(controller).getInventory().size());
@@ -547,7 +512,6 @@ class InventoryShopIntegrationIT {
         Equipment sword = (Equipment) hero(controller).getInventory().getItems().get(1);
         Equipment equippedArmor = hero(controller).getInventory().getEquipped(EquipSlot.ARMOR);
 
-        // Semua 7 facade (termasuk jalur no-op) ditolak sebelum retrySaveBattleResult()
         assertThrows(IllegalStateException.class, () -> controller.buyItem("POT_HP"));
         assertThrows(IllegalStateException.class, () -> controller.sellItem(pot));
         assertThrows(IllegalStateException.class, () -> controller.sellItem(null));
@@ -560,7 +524,6 @@ class InventoryShopIntegrationIT {
         assertThrows(IllegalStateException.class, () -> controller.upgradeEquipment(sword));
         assertThrows(IllegalStateException.class, controller::buyBagExpansion);
 
-        // Setelah retrySaveBattleResult(), aksi item kembali diizinkan
         controller.retrySaveBattleResult();
         assertFalse(controller.isBattleVictorySavePending());
         assertDoesNotThrow(controller::buyBagExpansion);

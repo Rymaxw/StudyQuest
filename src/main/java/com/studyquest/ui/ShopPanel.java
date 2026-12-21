@@ -23,6 +23,8 @@ import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -31,9 +33,13 @@ import javafx.scene.layout.VBox;
 
 /** Panel S09: Toko untuk pembelian katalog, penjualan item, perluasan tas, dan upgrade equipment. */
 public final class ShopPanel implements Panel {
-    private static final String FILTER_ALL = "ALL";
-    private static final String FILTER_CONSUMABLE = "CONSUMABLE";
-    private static final String FILTER_EQUIPMENT = "EQUIPMENT";
+    private static final String FILTER_ALL = InventoryPanel.FILTER_ALL;
+    private static final String FILTER_CONSUMABLE = InventoryPanel.FILTER_CONSUMABLE;
+    private static final String FILTER_EQUIPMENT = InventoryPanel.FILTER_EQUIPMENT;
+    private static final String FILTER_SWORD = InventoryPanel.FILTER_SWORD;
+    private static final String FILTER_BOW = InventoryPanel.FILTER_BOW;
+    private static final String FILTER_STAFF = InventoryPanel.FILTER_STAFF;
+    private static final String FILTER_ARMOR = InventoryPanel.FILTER_ARMOR;
 
     private final GameController controller;
     private final StackPane view = new StackPane();
@@ -99,14 +105,20 @@ public final class ShopPanel implements Panel {
 
         sheet.getChildren().addAll(header, tabs, statusLabel);
         view.getChildren().add(sheet);
+        view.getStyleClass().add("scene-items");
+        SceneBackdrop.install(view, SceneBackdrop.Art.STUDY, true);
     }
 
     private Tab buildBuyTab() {
         ToggleButton allBtn = buyFilterButton("Semua", "shop-filter-all", FILTER_ALL);
         ToggleButton consBtn = buyFilterButton("Consumable", "shop-filter-consumable", FILTER_CONSUMABLE);
         ToggleButton equipBtn = buyFilterButton("Equipment", "shop-filter-equipment", FILTER_EQUIPMENT);
+        ToggleButton swordBtn = buyFilterButton("Sword", "shop-filter-sword", FILTER_SWORD);
+        ToggleButton bowBtn = buyFilterButton("Bow", "shop-filter-bow", FILTER_BOW);
+        ToggleButton staffBtn = buyFilterButton("Staff", "shop-filter-staff", FILTER_STAFF);
+        ToggleButton armorBtn = buyFilterButton("Armor", "shop-filter-armor", FILTER_ARMOR);
         allBtn.setSelected(true);
-        HBox filterBar = new HBox(8, allBtn, consBtn, equipBtn);
+        HBox filterBar = new HBox(8, allBtn, consBtn, equipBtn, swordBtn, bowBtn, staffBtn, armorBtn);
         filterBar.setAlignment(Pos.CENTER_LEFT);
 
         catalogList.setId("shop-catalog-list");
@@ -286,7 +298,7 @@ public final class ShopPanel implements Panel {
                 + "  |  Tas: " + inv.size() + "/" + inv.getCapacity()
                 + "  |  Lv " + character.getLevel());
 
-        List<Item> catalogItems = shop.filterByType(activeBuyFilter);
+        List<Item> catalogItems = filterCatalogItems(shop, activeBuyFilter);
         List<OwnedItemEntry> ownedItems = collectOwnedItems(inv);
         List<OwnedEquipmentEntry> ownedEquipment = collectOwnedEquipment(inv);
 
@@ -308,6 +320,19 @@ public final class ShopPanel implements Panel {
         updateBuyAction();
         updateSellAction();
         updateServicesSection(character);
+    }
+
+    private static List<Item> filterCatalogItems(Shop shop, String filter) {
+        if (FILTER_ALL.equals(filter) || FILTER_CONSUMABLE.equals(filter) || FILTER_EQUIPMENT.equals(filter)) {
+            return shop.filterByType(filter);
+        }
+        List<Item> filtered = new ArrayList<>();
+        for (Item item : shop.filterByType(FILTER_EQUIPMENT)) {
+            if (InventoryPanel.matchesFilter(item, filter)) {
+                filtered.add(item);
+            }
+        }
+        return filtered;
     }
 
     private static <T> void selectIndexBounded(ListView<T> listView, int preferredIndex) {
@@ -646,13 +671,26 @@ public final class ShopPanel implements Panel {
 
     record OwnedEquipmentEntry(Equipment equipment, boolean equipped) {}
 
+    private static ImageView createListIconView() {
+        ImageView iconView = new ImageView();
+        iconView.setFitWidth(48);
+        iconView.setFitHeight(48);
+        iconView.setPreserveRatio(true);
+        iconView.setSmooth(false);
+        iconView.setMouseTransparent(true);
+        iconView.setFocusTraversable(false);
+        iconView.getStyleClass().add("journal-item-art");
+        return iconView;
+    }
+
     private final class CatalogCell extends ListCell<Item> {
+        private final ImageView iconView = createListIconView();
         private final Label nameLabel = new Label();
         private final Label rarityLabel = new Label();
         private final Label priceLabel = new Label();
         private final Label metaLabel = new Label();
         private final Label reasonLabel = new Label();
-        private final VBox card;
+        private final HBox card;
 
         private CatalogCell() {
             nameLabel.getStyleClass().add("item-name");
@@ -667,7 +705,10 @@ public final class ShopPanel implements Panel {
             HBox.setHgrow(bottomSpacer, Priority.ALWAYS);
             HBox bottom = new HBox(10, metaLabel, bottomSpacer, reasonLabel);
             bottom.setAlignment(Pos.CENTER_LEFT);
-            card = new VBox(3, top, bottom);
+            VBox info = new VBox(3, top, bottom);
+            HBox.setHgrow(info, Priority.ALWAYS);
+            card = new HBox(10, iconView, info);
+            card.setAlignment(Pos.CENTER_LEFT);
             card.getStyleClass().add("item-row");
         }
 
@@ -675,14 +716,24 @@ public final class ShopPanel implements Panel {
         protected void updateItem(Item item, boolean empty) {
             super.updateItem(item, empty);
             if (empty || item == null) {
+                iconView.setImage(null);
+                iconView.setVisible(false);
+                iconView.setManaged(false);
+                InventoryPanel.clearRarityBadge(rarityLabel);
+                card.getStyleClass().removeAll("item-row-disabled", "item-row-selected");
+                setAccessibleText(null);
                 setGraphic(null);
                 setText(null);
                 return;
             }
+            Image icon = JournalArt.itemImage(item);
+            iconView.setImage(icon);
+            boolean hasIcon = icon != null;
+            iconView.setVisible(hasIcon);
+            iconView.setManaged(hasIcon);
+
             nameLabel.setText(item.getName());
-            rarityLabel.setText(item.getRarity().getLabel());
-            rarityLabel.getStyleClass().removeAll("rarity-common", "rarity-rare", "rarity-epic");
-            rarityLabel.getStyleClass().add(InventoryPanel.rarityStyleClass(item.getRarity()));
+            InventoryPanel.applyRarityBadge(rarityLabel, item.getRarity());
             priceLabel.setText(item.getPrice() + " Gold");
             metaLabel.setText(InventoryPanel.formatItemTypeLabel(item) + "  |  "
                     + InventoryPanel.formatItemEffect(item) + "  |  Min Lv " + item.getMinLevel());
@@ -690,15 +741,19 @@ public final class ShopPanel implements Panel {
             Character character = activeCharacter();
             String reason = character != null ? buyBlockReason(item, character) : null;
             card.getStyleClass().removeAll("item-row-disabled", "item-row-selected");
+            String statusText;
             if (reason != null) {
                 card.getStyleClass().add("item-row-disabled");
-                reasonLabel.setText(reason);
+                statusText = reason;
             } else {
-                reasonLabel.setText("Tersedia");
+                statusText = "Tersedia";
             }
+            reasonLabel.setText(statusText);
             if (isSelected()) {
                 card.getStyleClass().add("item-row-selected");
             }
+            setAccessibleText(item.getName() + ", " + item.getRarity().getLabel() + ", "
+                    + item.getPrice() + " Gold, " + statusText);
             setText(null);
             setGraphic(card);
         }
@@ -714,11 +769,12 @@ public final class ShopPanel implements Panel {
     }
 
     private final class SellItemCell extends ListCell<OwnedItemEntry> {
+        private final ImageView iconView = createListIconView();
         private final Label nameLabel = new Label();
         private final Label rarityLabel = new Label();
         private final Label priceLabel = new Label();
         private final Label metaLabel = new Label();
-        private final VBox card;
+        private final HBox card;
 
         private SellItemCell() {
             nameLabel.getStyleClass().add("item-name");
@@ -728,7 +784,10 @@ public final class ShopPanel implements Panel {
             HBox.setHgrow(spacer, Priority.ALWAYS);
             HBox top = new HBox(10, nameLabel, rarityLabel, spacer, priceLabel);
             top.setAlignment(Pos.CENTER_LEFT);
-            card = new VBox(3, top, metaLabel);
+            VBox info = new VBox(3, top, metaLabel);
+            HBox.setHgrow(info, Priority.ALWAYS);
+            card = new HBox(10, iconView, info);
+            card.setAlignment(Pos.CENTER_LEFT);
             card.getStyleClass().add("item-row");
         }
 
@@ -736,16 +795,27 @@ public final class ShopPanel implements Panel {
         protected void updateItem(OwnedItemEntry entry, boolean empty) {
             super.updateItem(entry, empty);
             if (empty || entry == null) {
+                iconView.setImage(null);
+                iconView.setVisible(false);
+                iconView.setManaged(false);
+                InventoryPanel.clearRarityBadge(rarityLabel);
+                card.getStyleClass().remove("item-row-selected");
+                setAccessibleText(null);
                 setGraphic(null);
                 setText(null);
                 return;
             }
             Item item = entry.item();
+            Image icon = JournalArt.itemImage(item);
+            iconView.setImage(icon);
+            boolean hasIcon = icon != null;
+            iconView.setVisible(hasIcon);
+            iconView.setManaged(hasIcon);
+
             String prefix = entry.equipped() ? "[Terpasang] " : "";
-            nameLabel.setText(prefix + InventoryPanel.formatItemDisplayName(item));
-            rarityLabel.setText(item.getRarity().getLabel());
-            rarityLabel.getStyleClass().removeAll("rarity-common", "rarity-rare", "rarity-epic");
-            rarityLabel.getStyleClass().add(InventoryPanel.rarityStyleClass(item.getRarity()));
+            String display = prefix + InventoryPanel.formatItemDisplayName(item);
+            nameLabel.setText(display);
+            InventoryPanel.applyRarityBadge(rarityLabel, item.getRarity());
             priceLabel.setText("+" + sellPrice(item) + " Gold");
             metaLabel.setText(InventoryPanel.formatItemTypeLabel(item) + "  |  "
                     + InventoryPanel.formatItemEffect(item)
@@ -754,6 +824,7 @@ public final class ShopPanel implements Panel {
             if (isSelected()) {
                 card.getStyleClass().add("item-row-selected");
             }
+            setAccessibleText(display + ", +" + sellPrice(item) + " Gold");
             setText(null);
             setGraphic(card);
         }
@@ -769,12 +840,13 @@ public final class ShopPanel implements Panel {
     }
 
     private final class UpgradeEquipmentCell extends ListCell<OwnedEquipmentEntry> {
+        private final ImageView iconView = createListIconView();
         private final Label nameLabel = new Label();
         private final Label rarityLabel = new Label();
         private final Label levelLabel = new Label();
         private final Label metaLabel = new Label();
         private final Label costLabel = new Label();
-        private final VBox card;
+        private final HBox card;
 
         private UpgradeEquipmentCell() {
             nameLabel.getStyleClass().add("item-name");
@@ -789,7 +861,10 @@ public final class ShopPanel implements Panel {
             HBox.setHgrow(bottomSpacer, Priority.ALWAYS);
             HBox bottom = new HBox(10, metaLabel, bottomSpacer, costLabel);
             bottom.setAlignment(Pos.CENTER_LEFT);
-            card = new VBox(3, top, bottom);
+            VBox info = new VBox(3, top, bottom);
+            HBox.setHgrow(info, Priority.ALWAYS);
+            card = new HBox(10, iconView, info);
+            card.setAlignment(Pos.CENTER_LEFT);
             card.getStyleClass().add("item-row");
         }
 
@@ -797,38 +872,52 @@ public final class ShopPanel implements Panel {
         protected void updateItem(OwnedEquipmentEntry entry, boolean empty) {
             super.updateItem(entry, empty);
             if (empty || entry == null) {
+                iconView.setImage(null);
+                iconView.setVisible(false);
+                iconView.setManaged(false);
+                InventoryPanel.clearRarityBadge(rarityLabel);
+                card.getStyleClass().removeAll("item-row-disabled", "item-row-selected");
+                setAccessibleText(null);
                 setGraphic(null);
                 setText(null);
                 return;
             }
             Equipment eq = entry.equipment();
+            Image icon = JournalArt.itemImage(eq);
+            iconView.setImage(icon);
+            boolean hasIcon = icon != null;
+            iconView.setVisible(hasIcon);
+            iconView.setManaged(hasIcon);
+
             String prefix = entry.equipped() ? "[Terpasang] " : "";
-            nameLabel.setText(prefix + InventoryPanel.formatItemDisplayName(eq));
-            rarityLabel.setText(eq.getRarity().getLabel());
-            rarityLabel.getStyleClass().removeAll("rarity-common", "rarity-rare", "rarity-epic");
-            rarityLabel.getStyleClass().add(InventoryPanel.rarityStyleClass(eq.getRarity()));
+            String display = prefix + InventoryPanel.formatItemDisplayName(eq);
+            nameLabel.setText(display);
+            InventoryPanel.applyRarityBadge(rarityLabel, eq.getRarity());
             levelLabel.setText("Level +" + eq.getUpgradeLevel() + "/+" + Equipment.MAX_UPGRADE_LEVEL);
 
             Character character = activeCharacter();
             int gold = character != null ? character.getInventory().getGold() : 0;
             card.getStyleClass().removeAll("item-row-disabled", "item-row-selected");
+            String costText;
             if (!eq.canUpgrade()) {
                 metaLabel.setText(eq.getSlot().getLabel() + "  |  " + InventoryPanel.formatEquipmentBonuses(eq));
-                costLabel.setText("Maksimal (+" + Equipment.MAX_UPGRADE_LEVEL + ")");
+                costText = "Maksimal (+" + Equipment.MAX_UPGRADE_LEVEL + ")";
                 card.getStyleClass().add("item-row-disabled");
             } else {
                 int cost = eq.getUpgradeCost();
                 metaLabel.setText(eq.getSlot().getLabel() + "  |  " + formatUpgradePreview(eq));
                 if (gold < cost) {
-                    costLabel.setText("Gold kurang " + (cost - gold) + " (butuh " + cost + " Gold)");
+                    costText = "Gold kurang " + (cost - gold) + " (butuh " + cost + " Gold)";
                     card.getStyleClass().add("item-row-disabled");
                 } else {
-                    costLabel.setText("Biaya " + cost + " Gold");
+                    costText = "Biaya " + cost + " Gold";
                 }
             }
+            costLabel.setText(costText);
             if (isSelected()) {
                 card.getStyleClass().add("item-row-selected");
             }
+            setAccessibleText(display + ", " + levelLabel.getText() + ", " + costText);
             setText(null);
             setGraphic(card);
         }

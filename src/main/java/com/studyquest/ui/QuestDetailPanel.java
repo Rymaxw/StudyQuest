@@ -14,8 +14,11 @@ import javafx.geometry.Pos;
 import javafx.scene.Parent;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
+import javafx.scene.control.ContentDisplay;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -32,6 +35,7 @@ public final class QuestDetailPanel implements Panel {
     private final Router router;
     private final StackPane view = new StackPane();
     private final VBox sheet = new VBox(14);
+    private final ImageView bannerView = new ImageView();
     private final Label titleLabel = new Label();
     private final Label metaLabel = new Label();
     private final Label descriptionLabel = new Label();
@@ -59,6 +63,17 @@ public final class QuestDetailPanel implements Panel {
         HBox.setHgrow(spacer, Priority.ALWAYS);
         HBox header = new HBox(16, UiSupport.title("Detail Quest"), spacer, backToBoard);
         header.setAlignment(Pos.CENTER_LEFT);
+
+        bannerView.setId("quest-detail-banner");
+        bannerView.getStyleClass().add("quest-banner");
+        bannerView.setFitWidth(JournalArt.BANNER_WIDE_W);
+        bannerView.setFitHeight(JournalArt.BANNER_WIDE_H);
+        bannerView.setPreserveRatio(true);
+        bannerView.setSmooth(false);
+        bannerView.setMouseTransparent(true);
+        bannerView.setFocusTraversable(false);
+        bannerView.setVisible(false);
+        bannerView.setManaged(false);
 
         titleLabel.setId("quest-detail-title");
         titleLabel.setStyle("-fx-font-size: 20px; -fx-font-weight: bold;");
@@ -95,7 +110,7 @@ public final class QuestDetailPanel implements Panel {
         statusLabel.setMinHeight(Region.USE_PREF_SIZE);
 
         VBox detailBody = new VBox(10,
-                titleLabel, metaLabel, descriptionLabel, rewardLabel,
+                bannerView, titleLabel, metaLabel, descriptionLabel, rewardLabel,
                 bossInfoLabel, recoveryLabel, progressLabel, subTaskBox);
         detailBody.setPadding(new Insets(4, 8, 4, 4));
 
@@ -108,6 +123,8 @@ public final class QuestDetailPanel implements Panel {
 
         sheet.getChildren().addAll(header, bodyScroll, actionRow, statusLabel);
         view.getChildren().add(sheet);
+        view.getStyleClass().add("scene-quest-detail");
+        SceneBackdrop.install(view, SceneBackdrop.Art.STUDY, true);
     }
 
     public void setQuestId(int questId) {
@@ -125,6 +142,8 @@ public final class QuestDetailPanel implements Panel {
         recoveryLabel.setText("");
         recoveryLabel.setVisible(false);
         recoveryLabel.setManaged(false);
+        bossInfoLabel.setGraphic(null);
+        bossInfoLabel.setContentDisplay(ContentDisplay.LEFT);
         subTaskBox.getChildren().clear();
         actionRow.getChildren().clear();
 
@@ -140,6 +159,9 @@ public final class QuestDetailPanel implements Panel {
                 ? controller.getQuestById(currentQuestId)
                 : null;
         if (quest == null) {
+            bannerView.setImage(null);
+            bannerView.setVisible(false);
+            bannerView.setManaged(false);
             titleLabel.setText("Quest tidak ditemukan");
             metaLabel.setText("");
             descriptionLabel.setText("Pilih quest dari Papan Quest terlebih dahulu.");
@@ -149,6 +171,20 @@ public final class QuestDetailPanel implements Panel {
             progressLabel.setVisible(false);
             progressLabel.setManaged(false);
             return;
+        }
+
+        JournalArt.Banner banner = JournalArt.bannerFor(quest);
+        Image bannerImage = JournalArt.bannerWideImage(banner);
+        if (bannerImage != null) {
+            bannerView.setImage(bannerImage);
+            bannerView.setAccessibleText(banner.accessibleLabel());
+            bannerView.setVisible(true);
+            bannerView.setManaged(true);
+        } else {
+            bannerView.setImage(null);
+            bannerView.setAccessibleText(null);
+            bannerView.setVisible(false);
+            bannerView.setManaged(false);
         }
 
         titleLabel.setText(quest.getTitle());
@@ -227,6 +263,10 @@ public final class QuestDetailPanel implements Panel {
                 battleRewardStatus = "Reward battle tertunda: " + pending.getXp() + " XP, "
                         + pending.getGold() + " gold"
                         + (pending.getBonusItem() != null ? ", item " + pending.getBonusItem().getName() : "");
+                if (pending.getBonusItem() != null) {
+                    bossInfoLabel.setGraphic(JournalArt.createItemView(pending.getBonusItem(), 24));
+                    bossInfoLabel.setGraphicTextGap(8);
+                }
             } else if (boss.isBattleRewardAmbiguous()) {
                 battleRewardStatus = "Status klaim reward lama belum dapat dipastikan";
             } else {
@@ -316,10 +356,12 @@ public final class QuestDetailPanel implements Panel {
 
     private void handleComplete(int questId) {
         try {
+            RewardSummary.Snapshot before = RewardSummary.Snapshot.capture(
+                    controller.getState().getUser().getCharacter());
             Reward reward = controller.completeQuest(questId);
+            String summary = RewardSummary.format(before, controller.getState().getUser().getCharacter(), reward);
             refresh();
-            router.inform("Quest Selesai", "Quest selesai! +" + reward.getXp()
-                    + " XP, +" + reward.getGold() + " gold.");
+            router.inform("Quest Selesai", summary);
         } catch (RuntimeException exception) {
             statusLabel.setText(exception.getMessage());
         }
@@ -327,10 +369,12 @@ public final class QuestDetailPanel implements Panel {
 
     private void handleClaimBossReward(int questId) {
         try {
+            RewardSummary.Snapshot before = RewardSummary.Snapshot.capture(
+                    controller.getState().getUser().getCharacter());
             Reward reward = controller.claimBossReward(questId);
+            String summary = RewardSummary.format(before, controller.getState().getUser().getCharacter(), reward);
             refresh();
-            router.inform("Reward Boss Diterima", "Hadiah battle diterima: +" + reward.getXp()
-                    + " XP, +" + reward.getGold() + " gold.");
+            router.inform("Reward Boss Diterima", summary);
         } catch (InventoryFullException exception) {
             statusLabel.setText("Kosongkan 1 slot tas terlebih dahulu sebelum mengklaim reward.");
         } catch (RuntimeException exception) {

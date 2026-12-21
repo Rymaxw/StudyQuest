@@ -40,6 +40,7 @@ public final class GameController {
     private BattleEngine activeBattle;
     private int activeQuestId = -1;
     private boolean battleVictorySavePending;
+    private boolean battleLossSavePending;
 
     public GameController(DataRepository repository) {
         this(repository, Clock.systemDefaultZone());
@@ -90,13 +91,13 @@ public final class GameController {
         clearBattleSession();
     }
 
-    /** Gagal login tidak mengganti sesi; mengevaluasi overdue quest saat masuk. */
+    /** Gagal login atau gagal simpan rollover tidak mengganti sesi maupun battle yang sedang aktif. */
     public void login(String username, String password) {
         GameState loadedState = auth.login(username, password);
         loadedState.rewire();
-        state = loadedState;
+        OverduePreparation prepared = prepareOverdue(loadedState, currentDate());
+        state = prepared.state();
         clearBattleSession();
-        processOverdue();
     }
 
     /** Karakter hanya dibuat sekali; simpan kandidat dahulu untuk mencegah perubahan parsial. */
@@ -136,6 +137,7 @@ public final class GameController {
             return;
         }
         repository.save(state);
+        battleLossSavePending = false;
     }
 
     /** Gagal simpan mempertahankan sesi agar pengguna dapat mencoba lagi. */
@@ -337,24 +339,31 @@ public final class GameController {
 
     private int processOverdue(LocalDate today) {
         GameState session = requireSession();
-        Character character = session.getUser().getCharacter();
-        if (character == null) {
-            return 0;
-        }
-        if (!needsOverdueProcessing(session, today)) {
+        if (session.getUser().getCharacter() == null || !needsOverdueProcessing(session, today)) {
             return 0;
         }
         requireNoUnfinishedBattle();
+        OverduePreparation prepared = prepareOverdue(session, today);
+        state = prepared.state();
+        return prepared.processedCount();
+    }
+
+    private OverduePreparation prepareOverdue(GameState session, LocalDate today) {
+        Character character = session.getUser().getCharacter();
+        if (character == null || !needsOverdueProcessing(session, today)) {
+            return new OverduePreparation(session, 0);
+        }
         GameState candidate = session.deepCopy();
         int processed = candidate.getQuestManager().checkOverdue(candidate.getUser().getCharacter(), today);
         try {
             repository.save(candidate);
         } catch (IOException exception) {
-            throw new UncheckedIOException("Pembaruan status quest belum tersimpan.", exception);
+            throw new UncheckedIOException("Pembaruan status quest belum tersimpan. Coba lagi.", exception);
         }
-        state = candidate;
-        return processed;
+        return new OverduePreparation(candidate, processed);
     }
+
+    private record OverduePreparation(GameState state, int processedCount) {}
 
     private static boolean needsOverdueProcessing(GameState session, LocalDate today) {
         for (Quest quest : session.getQuestManager().getAllQuests()) {
@@ -403,6 +412,9 @@ public final class GameController {
         if (battleVictorySavePending) {
             throw new IllegalStateException("Simpan hasil kemenangan battle sebelumnya terlebih dahulu.");
         }
+        if (battleLossSavePending) {
+            throw new IllegalStateException("Simpan hasil kekalahan battle sebelumnya terlebih dahulu.");
+        }
         Quest quest = state.getQuestManager().findById(questId);
         if (quest == null) {
             throw new IllegalArgumentException("Boss Quest dengan id " + questId + " tidak ditemukan.");
@@ -424,12 +436,18 @@ public final class GameController {
         this.activeBattle = battle;
         this.activeQuestId = questId;
         this.battleVictorySavePending = false;
+        this.battleLossSavePending = false;
         return battle;
     }
 
     /** True jika kemenangan battle terakhir gagal disimpan dan menunggu percobaan simpan ulang. */
     public boolean isBattleVictorySavePending() {
         return battleVictorySavePending;
+    }
+
+    /** True jika kekalahan atau penyerahan battle terakhir gagal disimpan dan menunggu simpan ulang. */
+    public boolean isBattleLossSavePending() {
+        return battleLossSavePending;
     }
 
     /** Mesin battle yang terakhir dimulai pada sesi ini (atau null jika tidak ada). */
@@ -442,13 +460,28 @@ public final class GameController {
         return activeQuestId;
     }
 
-    /** Mencoba menyimpan ulang hasil kemenangan battle yang gagal tersimpan sebelumnya. */
+    /** Mencoba menyimpan ulang hasil battle yang gagal tersimpan sebelumnya. */
     public void retrySaveBattleResult() {
         requireActiveCharacter();
-        if (!battleVictorySavePending || activeBattle == null || activeBattle.getState() != BattleState.WON) {
-            throw new IllegalStateException("Tidak ada hasil kemenangan battle yang menunggu disimpan.");
+        if (battleVictorySavePending) {
+            if (activeBattle == null || activeBattle.getState() != BattleState.WON) {
+                throw new IllegalStateException("Tidak ada hasil kemenangan battle yang menunggu disimpan.");
+            }
+            persistBattleVictory();
+            return;
         }
-        persistBattleVictory();
+        if (battleLossSavePending) {
+            if (activeBattle == null || activeBattle.getState() != BattleState.LOST) {
+                throw new IllegalStateException("Tidak ada hasil kekalahan battle yang menunggu disimpan.");
+            }
+            try {
+                saveNow();
+            } catch (IOException exception) {
+                throw new UncheckedIOException("Gagal menyimpan hasil battle. Coba simpan ulang.", exception);
+            }
+            return;
+        }
+        throw new IllegalStateException("Tidak ada hasil battle yang menunggu disimpan.");
     }
 
     /**
@@ -496,6 +529,9 @@ public final class GameController {
         Character character = requireActiveCharacter();
         if (battleVictorySavePending && activeQuestId == questId) {
             throw new IllegalStateException("Hasil kemenangan battle belum tersimpan. Simpan ulang terlebih dahulu.");
+        }
+        if (battleLossSavePending) {
+            throw new IllegalStateException("Hasil kekalahan battle belum tersimpan. Simpan ulang terlebih dahulu.");
         }
         Quest found = state.getQuestManager().findById(questId);
         if (!(found instanceof BossQuest bossQuest)) {
@@ -583,7 +619,6 @@ public final class GameController {
         GameState candidate = state.deepCopy();
         Character candidateCharacter = candidate.getUser().getCharacter();
         Inventory candidateInv = candidateCharacter.getInventory();
-        // Petakan ke objek hasil deepCopy() agar pemeriksaan referensi eksak (==) tetap cocok.
         Item candidateItem = inBag
                 ? resolveBagItem(currentInv, candidateInv, item)
                 : resolveOwnedEquipment(currentInv, candidateInv, (Equipment) item);
@@ -746,6 +781,7 @@ public final class GameController {
         activeBattle = null;
         activeQuestId = -1;
         battleVictorySavePending = false;
+        battleLossSavePending = false;
     }
 
     private Character requireActiveCharacter() {
@@ -767,6 +803,7 @@ public final class GameController {
             persistBattleVictory();
             return;
         }
+        battleLossSavePending = true;
         saveAfterBattle();
     }
 
@@ -776,6 +813,9 @@ public final class GameController {
         }
         if (battleVictorySavePending) {
             throw new IllegalStateException("Simpan hasil kemenangan battle sebelumnya terlebih dahulu.");
+        }
+        if (battleLossSavePending) {
+            throw new IllegalStateException("Simpan hasil kekalahan battle sebelumnya terlebih dahulu.");
         }
     }
 

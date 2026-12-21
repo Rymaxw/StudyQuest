@@ -3,7 +3,10 @@ package com.studyquest.item;
 public enum Rarity {
     COMMON("Common"),
     RARE("Rare"),
-    EPIC("Epic");
+    EPIC("Epic"),
+    LEGEND("Legend"),
+    MYTHIC("Mythic"),
+    DIVINE("Divine");
 
     private final String label;
 

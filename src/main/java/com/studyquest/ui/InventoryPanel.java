@@ -23,6 +23,8 @@ import javafx.scene.control.ListView;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
 import javafx.scene.input.KeyCode;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -32,9 +34,13 @@ import javafx.scene.layout.VBox;
 
 /** Panel S08: Inventaris, pemakaian consumable, dan pemasangan atau pelepasan equipment. */
 public final class InventoryPanel implements Panel {
-    private static final String FILTER_ALL = "ALL";
-    private static final String FILTER_CONSUMABLE = "CONSUMABLE";
-    private static final String FILTER_EQUIPMENT = "EQUIPMENT";
+    static final String FILTER_ALL = "ALL";
+    static final String FILTER_CONSUMABLE = "CONSUMABLE";
+    static final String FILTER_EQUIPMENT = "EQUIPMENT";
+    static final String FILTER_SWORD = "SWORD";
+    static final String FILTER_BOW = "BOW";
+    static final String FILTER_STAFF = "STAFF";
+    static final String FILTER_ARMOR = "ARMOR";
 
     private final GameController controller;
     private final StackPane view = new StackPane();
@@ -90,6 +96,8 @@ public final class InventoryPanel implements Panel {
 
         sheet.getChildren().addAll(header, statsLabel, body, statusLabel);
         view.getChildren().add(sheet);
+        view.getStyleClass().add("scene-items");
+        SceneBackdrop.install(view, SceneBackdrop.Art.STUDY, true);
     }
 
     private VBox buildBagColumn() {
@@ -99,9 +107,16 @@ public final class InventoryPanel implements Panel {
         ToggleButton allBtn = filterButton("Semua", "inventory-filter-all", FILTER_ALL);
         ToggleButton consBtn = filterButton("Consumable", "inventory-filter-consumable", FILTER_CONSUMABLE);
         ToggleButton equipBtn = filterButton("Equipment", "inventory-filter-equipment", FILTER_EQUIPMENT);
+        ToggleButton swordBtn = filterButton("Sword", "inventory-filter-sword", FILTER_SWORD);
+        ToggleButton bowBtn = filterButton("Bow", "inventory-filter-bow", FILTER_BOW);
+        ToggleButton staffBtn = filterButton("Staff", "inventory-filter-staff", FILTER_STAFF);
+        ToggleButton armorBtn = filterButton("Armor", "inventory-filter-armor", FILTER_ARMOR);
         allBtn.setSelected(true);
-        HBox filterRow = new HBox(8, allBtn, consBtn, equipBtn);
-        filterRow.setAlignment(Pos.CENTER_LEFT);
+        HBox primaryFilterRow = new HBox(8, allBtn, consBtn, equipBtn);
+        primaryFilterRow.setAlignment(Pos.CENTER_LEFT);
+        HBox gearFilterRow = new HBox(8, swordBtn, bowBtn, staffBtn, armorBtn);
+        gearFilterRow.setAlignment(Pos.CENTER_LEFT);
+        VBox filterRow = new VBox(6, primaryFilterRow, gearFilterRow);
 
         bagList.setId("inventory-list");
         bagList.setMinHeight(0);
@@ -248,7 +263,6 @@ public final class InventoryPanel implements Panel {
             emptyLabel.setText("Tidak ada item bertipe ini di tas. Ubah filter ke Semua untuk melihat seluruh isi tas.");
         }
 
-        // Gunakan indeks agar item duplikat dengan ID sama tidak salah pilih via equals().
         int previousIndex = bagList.getSelectionModel().getSelectedIndex();
         syncingSelection = true;
         bagList.getItems().setAll(filtered);
@@ -279,7 +293,39 @@ public final class InventoryPanel implements Panel {
         if (FILTER_ALL.equals(activeFilter)) {
             return new ArrayList<>(inv.getItems());
         }
-        return new ArrayList<>(inv.getItemsByType(activeFilter));
+        if (FILTER_CONSUMABLE.equals(activeFilter) || FILTER_EQUIPMENT.equals(activeFilter)) {
+            return new ArrayList<>(inv.getItemsByType(activeFilter));
+        }
+        List<Item> filtered = new ArrayList<>();
+        for (Item item : inv.getItems()) {
+            if (matchesFilter(item, activeFilter)) {
+                filtered.add(item);
+            }
+        }
+        return filtered;
+    }
+
+    static boolean matchesFilter(Item item, String filter) {
+        if (item == null || filter == null || FILTER_ALL.equals(filter)) {
+            return item != null;
+        }
+        if (FILTER_CONSUMABLE.equals(filter)) {
+            return item instanceof Consumable;
+        }
+        if (FILTER_EQUIPMENT.equals(filter)) {
+            return item instanceof Equipment;
+        }
+        if (!(item instanceof Equipment eq)) {
+            return false;
+        }
+        String id = eq.getId();
+        return switch (filter) {
+            case FILTER_SWORD -> eq.getSlot() == EquipSlot.WEAPON && id.endsWith("_SWORD");
+            case FILTER_BOW -> eq.getSlot() == EquipSlot.WEAPON && id.endsWith("_BOW");
+            case FILTER_STAFF -> eq.getSlot() == EquipSlot.WEAPON && id.endsWith("_STAFF");
+            case FILTER_ARMOR -> eq.getSlot() == EquipSlot.ARMOR;
+            default -> false;
+        };
     }
 
     private void selectEquippedSlot(EquipSlot slot) {
@@ -330,6 +376,7 @@ public final class InventoryPanel implements Panel {
     }
 
     private void setEmptyDetail() {
+        detailTitle.setGraphic(null);
         detailTitle.setText("Belum ada item dipilih");
         detailMeta.setText("");
         detailDesc.setText("Pilih item di daftar tas atau klik slot equipment terpasang untuk melihat detail dan aksi.");
@@ -339,6 +386,9 @@ public final class InventoryPanel implements Panel {
     }
 
     private void showBagItemDetail(Item item, Character character, Inventory inv) {
+        ImageView detailIcon = JournalArt.createItemView(item, 24);
+        detailTitle.setGraphic(detailIcon);
+        detailTitle.setGraphicTextGap(detailIcon != null ? 8 : 0);
         detailTitle.setText(formatItemDisplayName(item));
         detailMeta.setText(formatItemTypeLabel(item) + "  |  " + item.getRarity().getLabel()
                 + "  |  Min Lv " + item.getMinLevel() + "  |  Di dalam tas");
@@ -383,6 +433,9 @@ public final class InventoryPanel implements Panel {
     }
 
     private void showEquippedDetail(Equipment equipped, Inventory inv) {
+        ImageView detailIcon = JournalArt.createItemView(equipped, 24);
+        detailTitle.setGraphic(detailIcon);
+        detailTitle.setGraphicTextGap(detailIcon != null ? 8 : 0);
         detailTitle.setText(formatItemDisplayName(equipped));
         detailMeta.setText("Equipment (" + equipped.getSlot().getLabel() + ")  |  "
                 + equipped.getRarity().getLabel() + "  |  Terpasang");
@@ -569,24 +622,58 @@ public final class InventoryPanel implements Panel {
         return switch (rarity) {
             case COMMON -> "rarity-common";
             case RARE -> "rarity-rare";
-            case EPIC -> "rarity-epic";
+            case EPIC, LEGEND, MYTHIC, DIVINE -> "rarity-epic";
         };
     }
 
+    static String rarityInlineStyle(Rarity rarity) {
+        return switch (rarity) {
+            case COMMON, RARE, EPIC -> "";
+            case LEGEND -> "-fx-text-fill: #7a3e00; -fx-border-color: #b4690e; -fx-background-color: #fff2cc; -fx-background-radius: 3;";
+            case MYTHIC -> "-fx-text-fill: #1a3a7a; -fx-border-color: #2864c6; -fx-background-color: #e8f1ff; -fx-background-radius: 3;";
+            case DIVINE -> "-fx-text-fill: #50187a; -fx-border-color: #7634b1; -fx-background-color: #f3e8ff; -fx-background-radius: 3;";
+        };
+    }
+
+    static void applyRarityBadge(Label label, Rarity rarity) {
+        label.setText(rarity.getLabel());
+        label.getStyleClass().removeAll("rarity-common", "rarity-rare", "rarity-epic");
+        label.getStyleClass().add(rarityStyleClass(rarity));
+        label.setStyle(rarityInlineStyle(rarity));
+    }
+
+    static void clearRarityBadge(Label label) {
+        label.setText("");
+        label.getStyleClass().removeAll("rarity-common", "rarity-rare", "rarity-epic");
+        label.setStyle("");
+    }
+
     private final class BagItemCell extends ListCell<Item> {
+        private final ImageView iconView = new ImageView();
         private final Label nameLabel = new Label();
         private final Label rarityLabel = new Label();
         private final Label metaLabel = new Label();
-        private final VBox card;
+        private final HBox card;
 
         private BagItemCell() {
+            iconView.setFitWidth(48);
+            iconView.setFitHeight(48);
+            iconView.setPreserveRatio(true);
+            iconView.setSmooth(false);
+            iconView.setMouseTransparent(true);
+            iconView.setFocusTraversable(false);
+            iconView.getStyleClass().add("journal-item-art");
+
             nameLabel.getStyleClass().add("item-name");
             metaLabel.getStyleClass().add("item-meta");
             Region spacer = new Region();
             HBox.setHgrow(spacer, Priority.ALWAYS);
             HBox top = new HBox(8, nameLabel, spacer, rarityLabel);
             top.setAlignment(Pos.CENTER_LEFT);
-            card = new VBox(3, top, metaLabel);
+            VBox info = new VBox(3, top, metaLabel);
+            HBox.setHgrow(info, Priority.ALWAYS);
+            card = new HBox(10, iconView, info);
+            card.setAlignment(Pos.CENTER_LEFT);
             card.getStyleClass().add("item-row");
         }
 
@@ -594,20 +681,33 @@ public final class InventoryPanel implements Panel {
         protected void updateItem(Item item, boolean empty) {
             super.updateItem(item, empty);
             if (empty || item == null) {
+                iconView.setImage(null);
+                iconView.setVisible(false);
+                iconView.setManaged(false);
+                clearRarityBadge(rarityLabel);
+                card.getStyleClass().remove("item-row-selected");
+                setAccessibleText(null);
                 setGraphic(null);
                 setText(null);
                 return;
             }
-            nameLabel.setText(formatItemDisplayName(item));
-            rarityLabel.setText(item.getRarity().getLabel());
-            rarityLabel.getStyleClass().removeAll("rarity-common", "rarity-rare", "rarity-epic");
-            rarityLabel.getStyleClass().add(rarityStyleClass(item.getRarity()));
-            metaLabel.setText(formatItemTypeLabel(item) + "  |  " + formatItemEffect(item)
-                    + "  |  Min Lv " + item.getMinLevel());
+            Image icon = JournalArt.itemImage(item);
+            iconView.setImage(icon);
+            boolean hasIcon = icon != null;
+            iconView.setVisible(hasIcon);
+            iconView.setManaged(hasIcon);
+
+            String display = formatItemDisplayName(item);
+            String meta = formatItemTypeLabel(item) + "  |  " + formatItemEffect(item)
+                    + "  |  Min Lv " + item.getMinLevel();
+            nameLabel.setText(display);
+            applyRarityBadge(rarityLabel, item.getRarity());
+            metaLabel.setText(meta);
             card.getStyleClass().remove("item-row-selected");
             if (isSelected()) {
                 card.getStyleClass().add("item-row-selected");
             }
+            setAccessibleText(display + ", " + item.getRarity().getLabel() + ", " + meta);
             setText(null);
             setGraphic(card);
         }
@@ -625,6 +725,7 @@ public final class InventoryPanel implements Panel {
     private final class SlotCard {
         private final EquipSlot slot;
         private final HBox root = new HBox(10);
+        private final ImageView iconView = new ImageView();
         private final Label itemLabel = new Label();
         private final Label bonusLabel = new Label();
         private final Button unequipBtn;
@@ -636,6 +737,17 @@ public final class InventoryPanel implements Panel {
             root.getStyleClass().add("slot-card");
             root.setAlignment(Pos.CENTER_LEFT);
             root.setFocusTraversable(true);
+
+            iconView.setId("inventory-slot-icon-" + key);
+            iconView.setFitWidth(48);
+            iconView.setFitHeight(48);
+            iconView.setPreserveRatio(true);
+            iconView.setSmooth(false);
+            iconView.setMouseTransparent(true);
+            iconView.setFocusTraversable(false);
+            iconView.getStyleClass().add("journal-item-art");
+            iconView.setVisible(false);
+            iconView.setManaged(false);
 
             Label slotTitle = new Label(slot.getLabel());
             slotTitle.getStyleClass().add("slot-label");
@@ -649,7 +761,7 @@ public final class InventoryPanel implements Panel {
             unequipBtn.getStyleClass().add("secondary-btn");
             unequipBtn.setAccessibleText("Lepas equipment dari slot " + slot.getLabel());
 
-            root.getChildren().addAll(info, unequipBtn);
+            root.getChildren().addAll(iconView, info, unequipBtn);
             root.setOnMouseClicked(event -> selectEquippedSlot(slot));
             root.setOnKeyPressed(event -> {
                 if (event.getCode() == KeyCode.ENTER || event.getCode() == KeyCode.SPACE) {
@@ -665,17 +777,26 @@ public final class InventoryPanel implements Panel {
                 root.getStyleClass().add("slot-card-selected");
             }
             if (equipment == null) {
+                iconView.setImage(null);
+                iconView.setVisible(false);
+                iconView.setManaged(false);
                 itemLabel.setText("Kosong");
                 bonusLabel.setText("Belum ada equipment terpasang");
                 unequipBtn.setDisable(true);
                 root.setAccessibleText("Slot " + slot.getLabel() + ": kosong");
             } else {
+                Image icon = JournalArt.itemImage(equipment);
+                iconView.setImage(icon);
+                boolean hasIcon = icon != null;
+                iconView.setVisible(hasIcon);
+                iconView.setManaged(hasIcon);
                 String display = formatItemDisplayName(equipment);
                 String bonus = formatEquipmentBonuses(equipment);
                 itemLabel.setText(display);
-                bonusLabel.setText(bonus);
+                bonusLabel.setText(bonus + "  |  " + equipment.getRarity().getLabel());
                 unequipBtn.setDisable(bagFull);
-                root.setAccessibleText("Slot " + slot.getLabel() + ": " + display + ", " + bonus);
+                root.setAccessibleText("Slot " + slot.getLabel() + ": " + display + ", "
+                        + equipment.getRarity().getLabel() + ", " + bonus);
             }
         }
     }
