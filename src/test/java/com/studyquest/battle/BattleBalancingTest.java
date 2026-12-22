@@ -8,6 +8,7 @@ import java.util.List;
 import com.studyquest.character.Character;
 import com.studyquest.quest.BossQuest;
 import com.studyquest.quest.Difficulty;
+import com.studyquest.quest.Reward;
 import com.studyquest.system.FileDataRepository;
 import com.studyquest.system.GameController;
 import org.junit.jupiter.api.Test;
@@ -80,6 +81,32 @@ class BattleBalancingTest {
         assertEquals(14, goblin.getAttack());
         assertEquals(250, dragon.getMaxHp());
         assertEquals(25, dragon.getAttack());
+    }
+
+    @Test
+    void monsterRewardOrderAndStaysBelowAcademicBossRewardAtLevelOne() {
+        Reward slime = MonsterFactory.create(MonsterType.SLIME, 1).getReward();
+        Reward goblin = MonsterFactory.create(MonsterType.GOBLIN, 1).getReward();
+        Reward dragon = MonsterFactory.create(MonsterType.DRAGON, 1).getReward();
+
+        assertTrue(slime.getXp() < goblin.getXp());
+        assertTrue(goblin.getXp() < dragon.getXp());
+        assertTrue(slime.getGold() < goblin.getGold());
+        assertTrue(goblin.getGold() < dragon.getGold());
+
+        MonsterType[] types = {MonsterType.SLIME, MonsterType.GOBLIN, MonsterType.DRAGON};
+        Difficulty[] difficulties = {Difficulty.EASY, Difficulty.MEDIUM, Difficulty.EXTREME};
+        for (int i = 0; i < types.length; i++) {
+            Reward monsterReward = MonsterFactory.create(types[i], 1).getReward();
+            BossQuest boss = new BossQuest(i + 1, "Boss " + types[i], "",
+                    LocalDate.now().plusDays(5), difficulties[i], types[i], List.of("Sub 1"));
+            Reward academicReward = boss.calculateReward();
+
+            assertTrue(monsterReward.getXp() < academicReward.getXp(),
+                    types[i] + " XP harus lebih kecil dari reward akademik Boss pada Lv1.");
+            assertTrue(monsterReward.getGold() < academicReward.getGold(),
+                    types[i] + " gold harus lebih kecil dari reward akademik Boss pada Lv1.");
+        }
     }
 
     @Test

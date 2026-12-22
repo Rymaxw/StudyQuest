@@ -27,8 +27,8 @@ class MonsterTest {
         assertEquals(350, dragon.getMaxHp());
         assertEquals(35, dragon.getAttack());
 
-        assertEquals(28, slime.getReward().getXp());
-        assertEquals(14, slime.getReward().getGold());
+        assertEquals(42, slime.getReward().getXp());
+        assertEquals(21, slime.getReward().getGold());
         assertTrue(slime.getReward().getBonusItem() != null);
         assertThrows(IllegalArgumentException.class, () -> MonsterFactory.create(MonsterType.SLIME, 0));
     }
@@ -117,6 +117,33 @@ class MonsterTest {
     void monsterStoresFactoryLevel() {
         Monster goblin = MonsterFactory.createWeakened(MonsterType.GOBLIN, 4, 0.5);
         assertEquals(4, goblin.getLevel());
+    }
+
+    @Test
+    void baseRewardsMatchBsdAndScaleWithLevel() {
+        Monster slimeLv1 = MonsterFactory.create(MonsterType.SLIME, 1);
+        assertEquals(30, slimeLv1.getReward().getXp());
+        assertEquals(15, slimeLv1.getReward().getGold());
+
+        Monster goblinLv1 = MonsterFactory.create(MonsterType.GOBLIN, 1);
+        assertEquals(60, goblinLv1.getReward().getXp());
+        assertEquals(30, goblinLv1.getReward().getGold());
+
+        Monster dragonLv1 = MonsterFactory.create(MonsterType.DRAGON, 1);
+        assertEquals(150, dragonLv1.getReward().getXp());
+        assertEquals(80, dragonLv1.getReward().getGold());
+
+        Monster slimeLv5 = MonsterFactory.create(MonsterType.SLIME, 5);
+        assertEquals(42, slimeLv5.getReward().getXp());
+        assertEquals(21, slimeLv5.getReward().getGold());
+
+        Monster goblinLv5 = MonsterFactory.create(MonsterType.GOBLIN, 5);
+        assertEquals(84, goblinLv5.getReward().getXp());
+        assertEquals(42, goblinLv5.getReward().getGold());
+
+        Monster dragonLv5 = MonsterFactory.create(MonsterType.DRAGON, 5);
+        assertEquals(210, dragonLv5.getReward().getXp());
+        assertEquals(112, dragonLv5.getReward().getGold());
     }
 
     private static final class FixedRandom extends Random {

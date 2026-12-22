@@ -253,8 +253,8 @@ class QuestLevelSummaryIT {
             int writesBeforeClaim = repo.successfulSaves;
             String s06ClaimMsg = clickAndCaptureSingleAlert(root, "#quest-detail-claim");
             assertEquals(writesBeforeClaim + 1, repo.successfulSaves);
-            assertTrue(s06ClaimMsg.contains("+20 XP"), s06ClaimMsg);
-            assertTrue(s06ClaimMsg.contains("+10 gold"), s06ClaimMsg);
+            assertTrue(s06ClaimMsg.contains("+30 XP"), s06ClaimMsg);
+            assertTrue(s06ClaimMsg.contains("+15 gold"), s06ClaimMsg);
             assertTrue(s06ClaimMsg.contains("Item: Gel Slime"), s06ClaimMsg);
             assertTrue(s06ClaimMsg.contains("Level 1 → 2 (+1)"), s06ClaimMsg);
             assertTrue(s06ClaimMsg.contains("HP maks 120 → 140"), s06ClaimMsg);
@@ -304,8 +304,8 @@ class QuestLevelSummaryIT {
             });
             assertEquals(writesBeforeS10Claim + 1, repo.successfulSaves);
             String s10Status = fx(() -> ((Label) root.lookup("#battle-status")).getText());
-            assertTrue(s10Status.contains("+20 XP"), s10Status);
-            assertTrue(s10Status.contains("+10 gold"), s10Status);
+            assertTrue(s10Status.contains("+30 XP"), s10Status);
+            assertTrue(s10Status.contains("+15 gold"), s10Status);
             assertTrue(s10Status.contains("Item: Gel Slime"), s10Status);
             assertTrue(s10Status.contains("Level 1 → 2 (+1)"), s10Status);
             assertTrue(s10Status.contains("HP maks 120 → 140"), s10Status);
@@ -394,8 +394,8 @@ class QuestLevelSummaryIT {
             String statusA = fx(() -> ((Label) root.lookup("#battle-status")).getText());
             assertTrue(statusA.contains("Reward diterima:") && statusA.contains("Level 1 → 2 (+1)"), statusA);
             assertEquals(2, controller.getState().getUser().getCharacter().getLevel());
-            assertEquals(10, controller.getState().getUser().getCharacter().getXp());
-            assertEquals(10, controller.getState().getUser().getCharacter().getInventory().getGold());
+            assertEquals(20, controller.getState().getUser().getCharacter().getXp());
+            assertEquals(15, controller.getState().getUser().getCharacter().getInventory().getGold());
             assertEquals(1, controller.getState().getUser().getCharacter().getInventory().getItems().size());
 
             int writesBeforeSwitch = repo.successfulSaves;
@@ -431,7 +431,7 @@ class QuestLevelSummaryIT {
             });
             assertEquals("", fx(() -> ((Label) root.lookup("#battle-status")).getText()));
             assertFalse(fx(() -> ((Button) root.lookup("#battle-claim")).isDisabled()));
-            assertEquals(10, controller.getState().getUser().getCharacter().getXp());
+            assertEquals(20, controller.getState().getUser().getCharacter().getXp());
 
             fx(() -> {
                 ((Button) root.lookup("#battle-claim")).fire();
@@ -440,12 +440,12 @@ class QuestLevelSummaryIT {
                 return null;
             });
             String statusB = fx(() -> ((Label) root.lookup("#battle-status")).getText());
-            assertTrue(statusB.contains("+22 XP") && statusB.contains("+11 gold"), statusB);
+            assertTrue(statusB.contains("+33 XP") && statusB.contains("+17 gold"), statusB);
             assertFalse(statusB.contains("Level 1 → 2"), statusB);
             Character hero = controller.getState().getUser().getCharacter();
             assertEquals(2, hero.getLevel());
-            assertEquals(32, hero.getXp());
-            assertEquals(21, hero.getInventory().getGold());
+            assertEquals(53, hero.getXp());
+            assertEquals(32, hero.getInventory().getGold());
             assertEquals(2, hero.getInventory().getItems().size());
         } finally {
             fx(() -> {
