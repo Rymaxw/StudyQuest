@@ -149,6 +149,7 @@
 .item-panel .detail-scroll {
     -fx-background-color: transparent;
     -fx-background: transparent;
+    -fx-border-width: 0;
     -fx-padding: 0;
 }
 .item-panel .detail-scroll > .viewport {
@@ -205,6 +206,15 @@
     -fx-background-color: #f3e8ff;
     -fx-background-radius: 3;
     -fx-padding: 1 6;
+}
+.item-panel .item-row-disabled .rarity-legend {
+    -fx-text-fill: #7a3e00;
+}
+.item-panel .item-row-disabled .rarity-mythic {
+    -fx-text-fill: #1a3a7a;
+}
+.item-panel .item-row-disabled .rarity-divine {
+    -fx-text-fill: #50187a;
 }
 .item-panel .status-banner-ok {
     -fx-text-fill: -theme-teal;
