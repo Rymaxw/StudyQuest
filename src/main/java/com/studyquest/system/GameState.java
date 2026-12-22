@@ -3,7 +3,6 @@ package com.studyquest.system;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.ObjectInputFilter;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.io.Serializable;
@@ -43,6 +42,25 @@ public final class GameState implements Serializable {
     public boolean isRecoveredFromBackup() { return recoveredFromBackup; }
     void markRecoveredFromBackup() { recoveredFromBackup = true; }
 
+    void replaceQuestManager(QuestManager updated) {
+        QuestManager next = Objects.requireNonNull(updated);
+        QuestManager previous = this.questManager;
+        for (GameEventListener listener : next.getListeners()) {
+            if (listener instanceof AchievementTracker && listener != tracker) {
+                next.removeListener(listener);
+            }
+        }
+        next.addListener(tracker);
+        if (previous != null && previous != next) {
+            for (GameEventListener listener : previous.getListeners()) {
+                if (!(listener instanceof AchievementTracker)) {
+                    next.addListener(listener);
+                }
+            }
+        }
+        this.questManager = next;
+    }
+
     /**
      * Pulihkan katalog transient dan listener setelah muat. Aman dipanggil oleh repository dan saat login.
      */
@@ -74,8 +92,7 @@ public final class GameState implements Serializable {
                 output.writeObject(this);
             }
             try (ObjectInputStream input = new ObjectInputStream(new ByteArrayInputStream(buffer.toByteArray()))) {
-                input.setObjectInputFilter(ObjectInputFilter.Config.createFilter(
-                        "maxdepth=64;maxrefs=100000;maxbytes=10485760;com.studyquest.**;java.base/*;!*"));
+                input.setObjectInputFilter(SerializationFilter.create());
                 GameState copy = (GameState) input.readObject();
                 copy.rewire();
                 if (this.recoveredFromBackup) {

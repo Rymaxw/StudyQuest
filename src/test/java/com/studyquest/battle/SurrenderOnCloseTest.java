@@ -1,6 +1,7 @@
 package com.studyquest.battle;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -101,11 +102,27 @@ class SurrenderOnCloseTest {
         assertEquals(0, repository.successfulSaves() - successesBeforeClose);
         assertEquals(BattleState.LOST, engine.getState());
         assertTrue(engine.getResult().isSurrendered());
+        assertTrue(controller.isBattleLossSavePending(),
+                "surrenderBattleIfActive yang gagal simpan harus mempertahankan battleLossSavePending");
+        assertThrows(IllegalStateException.class, () -> controller.startBossBattle(boss.getId()));
+        assertThrows(IllegalStateException.class, () -> controller.buyItem("POT_HP"));
+        assertThrows(IllegalStateException.class, () -> controller.createQuest(
+                "Daily", "Blocked", "", null, Difficulty.EASY, null));
+        assertThrows(IllegalStateException.class, () -> controller.createBossQuest(
+                "Blocked Boss", "", LocalDate.now().plusDays(5), Difficulty.MEDIUM, MonsterType.SLIME, List.of("Sub 1")));
         BattleResult firstResult = engine.getResult();
         int logCountAfterFirstAttempt = engine.getLog().getEntries().size();
 
+        // Idempotence: memanggil surrenderBattleIfActive lagi tetap mempertahankan pending state tanpa mutasi ganda
+        controller.surrenderBattleIfActive();
+        assertTrue(controller.isBattleLossSavePending());
+        assertSame(firstResult, engine.getResult());
+        assertEquals(logCountAfterFirstAttempt, engine.getLog().getEntries().size());
+
         simulateWindowClose(controller);
 
+        assertFalse(controller.isBattleLossSavePending(),
+                "saveNow sukses harus membersihkan battleLossSavePending");
         assertEquals(2, repository.saveAttempts() - attemptsBeforeClose);
         assertEquals(1, repository.successfulSaves() - successesBeforeClose);
         assertSame(firstResult, engine.getResult());
@@ -113,6 +130,11 @@ class SurrenderOnCloseTest {
 
         Character reloadedHero = repository.load("Deo").getUser().getCharacter();
         assertEquals(1, reloadedHero.getHp());
+
+        // Setelah tersimpan, controller kembali mengizinkan battle ulang
+        BattleEngine rebattle = controller.startBossBattle(boss.getId());
+        assertNotNull(rebattle);
+        assertEquals(BattleState.PLAYER_TURN, rebattle.getState());
     }
 
     @Test

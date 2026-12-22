@@ -29,9 +29,13 @@ import com.studyquest.system.FileDataRepository;
 import com.studyquest.system.GameController;
 import com.studyquest.system.GameState;
 import javafx.application.Platform;
+import javafx.event.Event;
+import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
 import javafx.stage.Window;
@@ -282,8 +286,10 @@ class HubRolloverIT {
             fx(() -> {
                 while (active.getState() == BattleState.PLAYER_TURN) {
                     ((Button) root.lookup("#battle-attack")).fire();
-                    if (root.lookup("#battle-arena") instanceof BattleArena arena) {
-                        arena.finishPlaybackNow();
+                    Node battlePanel = root.lookup("#battle-panel");
+                    if (battlePanel != null) {
+                        Event.fireEvent(battlePanel, new KeyEvent(
+                                KeyEvent.KEY_PRESSED, " ", " ", KeyCode.SPACE, false, false, false, false));
                     }
                     root.applyCss();
                     root.layout();
@@ -337,7 +343,10 @@ class HubRolloverIT {
             fx(() -> {
                 router.showBossBattle(boss2.getId());
                 controller.surrenderBattleIfActive();
-                router.syncBattleSurrenderSavePending(() -> router.clearBattleSurrenderSavePending());
+                router.syncBattleSurrenderSavePending(() -> {
+                    controller.retrySaveBattleResult();
+                    router.clearBattleSurrenderSavePending();
+                });
                 router.backToHub();
                 router.show("S01");
                 router.show("S02");
@@ -705,6 +714,99 @@ class HubRolloverIT {
                 return null;
             });
             assertEquals(writesAfterD4, repo.successfulSaves);
+        } finally {
+            fx(() -> {
+                stage.hide();
+                return null;
+            });
+        }
+    }
+
+    @Test
+    void idleRolloverOnStatsAchievementsAndProfileRefreshesAutomaticallyOnFocusRecovery() throws Exception {
+        LocalDate day0 = LocalDate.of(2026, 12, 10);
+        MutableClock clock = new MutableClock(day0.atTime(23, 55));
+        CountingRepository repo = new CountingRepository(folder);
+        GameController controller = new GameController(repo, clock);
+        controller.register("datedviews", "secret123");
+        controller.createCharacter("Warrior", "DatedHero");
+
+        DailyQuest daily = (DailyQuest) controller.createQuest("Daily", "Daily Dated", "",
+                null, Difficulty.EASY, null);
+        WeeklyQuest weekly = (WeeklyQuest) controller.createQuest("Weekly", "Weekly Dated", "",
+                day0, Difficulty.EASY, List.of("Sub 1"));
+        controller.completeQuest(daily.getId());
+        assertEquals(1, controller.getStats().getCurrentStreak());
+
+        Stage stage = fx(Stage::new);
+        try {
+            StackPane root = fx(StackPane::new);
+            Router router = fx(() -> {
+                Scene scene = new Scene(root, 1280, 720);
+                stage.setScene(scene);
+                Router r = new Router(controller, stage, root);
+                r.show("S12");
+                root.applyCss();
+                root.layout();
+                return r;
+            });
+            assertEquals("1 tugas", fx(() -> ((Label) root.lookup("#stats-streak")).getText()));
+
+            // 1. Idle di S12 melewati tengah malam -> streak pecah & label refresh otomatis
+            clock.set(day0.plusDays(1).atTime(0, 5));
+            int writesBeforeS12 = repo.successfulSaves;
+            fx(() -> {
+                router.handleWindowFocusRecovered();
+                root.applyCss();
+                root.layout();
+                return null;
+            });
+            assertEquals("S12", fx(router::getCurrentScreen));
+            assertEquals(writesBeforeS12 + 1, repo.successfulSaves);
+            assertEquals("0 tugas", fx(() -> ((Label) root.lookup("#stats-streak")).getText()));
+            assertEquals(QuestStatus.ACTIVE, controller.getQuestById(daily.getId()).getStatus());
+
+            // 2. Idle di S11 melewati 3 hari (day0+4) -> weekly FAILED, XP turun 10, refresh otomatis
+            fx(() -> {
+                router.show("S11");
+                root.applyCss();
+                root.layout();
+                return null;
+            });
+            clock.set(day0.plusDays(4).atTime(9, 0));
+            int writesBeforeS11 = repo.successfulSaves;
+            fx(() -> {
+                router.handleWindowFocusRecovered();
+                root.applyCss();
+                root.layout();
+                return null;
+            });
+            assertEquals("S11", fx(router::getCurrentScreen));
+            assertEquals(writesBeforeS11 + 1, repo.successfulSaves);
+            assertEquals(QuestStatus.FAILED, controller.getQuestById(weekly.getId()).getStatus());
+            assertEquals(10, controller.getState().getUser().getCharacter().getXp());
+
+            // 3. Idle di PROFILE melewati hari berikutnya -> daily yang diselesaikan kembali ACTIVE
+            controller.completeQuest(daily.getId());
+            fx(() -> {
+                router.show("PROFILE");
+                root.applyCss();
+                root.layout();
+                return null;
+            });
+            assertEquals(QuestStatus.COMPLETED, controller.getQuestById(daily.getId()).getStatus());
+
+            clock.set(day0.plusDays(5).atTime(8, 0));
+            int writesBeforeProfile = repo.successfulSaves;
+            fx(() -> {
+                router.handleWindowFocusRecovered();
+                root.applyCss();
+                root.layout();
+                return null;
+            });
+            assertEquals("PROFILE", fx(router::getCurrentScreen));
+            assertEquals(writesBeforeProfile + 1, repo.successfulSaves);
+            assertEquals(QuestStatus.ACTIVE, controller.getQuestById(daily.getId()).getStatus());
         } finally {
             fx(() -> {
                 stage.hide();

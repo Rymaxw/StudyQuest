@@ -8,6 +8,19 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import com.studyquest.system.GameController;
+import com.studyquest.ui.auth.CharacterCreatePanel;
+import com.studyquest.ui.auth.LoginPanel;
+import com.studyquest.ui.auth.ProfilePanel;
+import com.studyquest.ui.auth.RegisterPanel;
+import com.studyquest.ui.battle.BattlePanel;
+import com.studyquest.ui.common.UiSupport;
+import com.studyquest.ui.hub.HubView;
+import com.studyquest.ui.inventory.InventoryPanel;
+import com.studyquest.ui.progress.AchievementPanel;
+import com.studyquest.ui.progress.StatsPanel;
+import com.studyquest.ui.quest.QuestBoardPanel;
+import com.studyquest.ui.quest.QuestDetailPanel;
+import com.studyquest.ui.shop.ShopPanel;
 import javafx.animation.PauseTransition;
 import javafx.geometry.Pos;
 import javafx.scene.Parent;
@@ -42,9 +55,9 @@ public final class Router {
         hub = new HubView(controller, this, stage);
         panels.put("S04", hub);
         panels.put("PROFILE", new ProfilePanel(controller, this,
-                () -> hub.getAvatarArt() == null ? null : hub.getAvatarArt().createPortraitView(96)));
+                () -> hub.createPortraitView(96)));
         questDetailPanel = new QuestDetailPanel(controller, this);
-        panels.put("S05", new QuestBoardPanel(controller, this, questDetailPanel));
+        panels.put("S05", new QuestBoardPanel(controller, this));
         panels.put("S06", questDetailPanel);
         panels.put("S08", new InventoryPanel(controller, this));
         panels.put("S09", new ShopPanel(controller, this));
@@ -209,7 +222,12 @@ public final class Router {
     }
 
     private static boolean isDatedScreen(String screenId) {
-        return "S04".equals(screenId) || "S05".equals(screenId) || "S06".equals(screenId);
+        return "S04".equals(screenId)
+                || "S05".equals(screenId)
+                || "S06".equals(screenId)
+                || "S11".equals(screenId)
+                || "S12".equals(screenId)
+                || "PROFILE".equals(screenId);
     }
 
     private void scheduleNextMidnightRollover() {
@@ -264,7 +282,7 @@ public final class Router {
         if (panel == null) {
             return;
         }
-        if ("S04".equals(currentScreen)) {
+        if (requiresOverdueBeforeRead(currentScreen)) {
             if (hasUnfinishedOrPendingBattle()) {
                 return;
             }

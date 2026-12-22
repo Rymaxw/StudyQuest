@@ -1,0 +1,246 @@
+.player { -fx-background-color: -theme-teal; -fx-text-fill: #ffffff; -fx-alignment: center; -fx-font-weight: bold; }
+
+.hub {
+    -fx-padding: 0;
+    -fx-background-color: #262033;
+}
+.hub .hub-header {
+    -fx-background-color: #262033;
+    -fx-border-color: #6c4434;
+    -fx-border-width: 0 0 3 0;
+    -fx-padding: 8 20;
+}
+.hub .hub-portrait {
+    -fx-background-color: #265c5c;
+    -fx-border-color: #e9b754;
+    -fx-border-width: 2;
+    -fx-background-radius: 4;
+    -fx-border-radius: 4;
+}
+.hub .hub-portrait-fallback {
+    -fx-text-fill: #f6ebd0;
+    -fx-font-weight: bold;
+    -fx-font-size: 20px;
+}
+.hub .hub-hud-card {
+    -fx-background-color: transparent;
+    -fx-padding: 2 4;
+}
+.hub .hub-hud-text {
+    -fx-text-fill: #f6ebd0;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+}
+.hub .hub-meter-label {
+    -fx-text-fill: #f0cf7d;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+}
+.hub .hub-meter-bar > .track {
+    -fx-background-color: #3b3048;
+    -fx-background-insets: 0;
+    -fx-background-radius: 2;
+}
+.hub .hub-meter-bar > .bar {
+    -fx-background-insets: 0;
+    -fx-background-radius: 2;
+    -fx-padding: 0;
+}
+.hub .hub-meter-bar-hp > .bar {
+    -fx-background-color: #e05a4f;
+}
+.hub .hub-meter-bar-mp > .bar {
+    -fx-background-color: #5ea2de;
+}
+.hub .hub-meter-bar-xp > .bar {
+    -fx-background-color: #68b578;
+}
+.hub .hub-action-primary {
+    -fx-background-color: #245a50;
+    -fx-text-fill: #ffffff;
+    -fx-border-color: #e9b754;
+    -fx-border-width: 2;
+    -fx-padding: 8 14;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+}
+.hub .hub-action-primary:hover {
+    -fx-background-color: #173e37;
+}
+.hub .hub-action-primary:focused {
+    -fx-border-color: -theme-hud-focus, #245a50;
+    -fx-border-width: 2, 2;
+    -fx-border-insets: -2, 0;
+    -fx-border-radius: 5, 3;
+}
+.hub .hub-action-secondary {
+    -fx-background-color: #6c4434;
+    -fx-text-fill: #f6ebd0;
+    -fx-border-color: #c7834e;
+    -fx-border-width: 2;
+    -fx-padding: 8 14;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+}
+.hub .hub-action-secondary:hover {
+    -fx-background-color: #583529;
+}
+.hub .hub-action-secondary:focused {
+    -fx-border-color: -theme-hud-focus, #6c4434;
+    -fx-border-width: 2, 2;
+    -fx-border-insets: -2, 0;
+    -fx-border-radius: 5, 3;
+}
+.hub .hub-stage {
+    -fx-background-color: #261b29;
+}
+.hub .room {
+    -fx-background-color: #c9a575;
+    -fx-border-color: -theme-wood;
+    -fx-border-width: 8;
+    -fx-border-insets: 0;
+}
+.hub .room:focused {
+    -fx-border-color: -theme-teal;
+    -fx-border-width: 8;
+    -fx-border-insets: 0;
+}
+.hub .room-object {
+    -fx-background-color: -theme-paper;
+    -fx-text-fill: -theme-ink;
+    -fx-border-color: -theme-wood;
+    -fx-border-width: 2;
+    -fx-border-insets: 0;
+    -fx-background-insets: 0;
+    -fx-background-radius: 4;
+    -fx-border-radius: 4;
+    -fx-padding: 8 10;
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-translate-y: 0;
+}
+.hub .room-object:hover {
+    -fx-background-color: #fffdf6;
+    -fx-border-color: -theme-teal;
+    -fx-underline: true;
+    -fx-translate-y: 0;
+}
+.hub .room-object:pressed {
+    -fx-background-color: #e7d5b5;
+    -fx-border-color: -theme-wood;
+    -fx-border-width: 2;
+    -fx-border-insets: 0;
+    -fx-translate-y: 0;
+}
+.hub .room-object.room-object-nearby {
+    -fx-background-color: #f2f8f5;
+    -fx-border-color: -theme-teal;
+    -fx-border-width: 3;
+    -fx-border-insets: 0;
+}
+.hub .room-object:focused {
+    -fx-border-color: -theme-focus, -theme-paper;
+    -fx-border-width: 3, 2;
+    -fx-border-insets: 0, 3;
+    -fx-border-radius: 4, 2;
+}
+.hub .room-object.room-object-nearby:focused {
+    -fx-border-color: -theme-focus, -theme-teal;
+    -fx-border-width: 3, 2;
+    -fx-border-insets: 0, 3;
+    -fx-border-radius: 4, 2;
+}
+.hub.hub-art-ready .room {
+    -fx-background-color: transparent;
+    -fx-border-color: transparent;
+    -fx-border-width: 0;
+}
+.hub.hub-art-ready .room:focused {
+    -fx-border-color: rgba(233, 183, 84, 0.25);
+    -fx-border-width: 2;
+    -fx-border-insets: 0;
+}
+.hub.hub-art-ready .room-object {
+    -fx-background-color: transparent;
+    -fx-text-fill: transparent;
+    -fx-border-color: transparent;
+    -fx-border-width: 2;
+    -fx-border-insets: 0;
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
+    -fx-translate-y: 0;
+}
+.hub.hub-art-ready .room-object:hover {
+    -fx-background-color: rgba(246, 235, 208, 0.14);
+    -fx-border-color: #f0cf7d;
+    -fx-border-width: 2;
+    -fx-underline: false;
+    -fx-translate-y: 0;
+}
+.hub.hub-art-ready .room-object:pressed {
+    -fx-background-color: rgba(38, 27, 41, 0.22);
+    -fx-border-color: #e9b754;
+    -fx-border-width: 2;
+    -fx-translate-y: 0;
+}
+.hub.hub-art-ready .room-object.room-object-nearby {
+    -fx-background-color: rgba(240, 207, 125, 0.07);
+    -fx-border-color: transparent;
+    -fx-border-width: 2;
+    -fx-border-insets: 0;
+}
+.hub.hub-art-ready .room-object:focused {
+    -fx-background-color: rgba(255, 243, 196, 0.16);
+    -fx-border-color: #fff3c4, #1a423c;
+    -fx-border-width: 3, 2;
+    -fx-border-insets: 0, 3;
+    -fx-border-radius: 6, 3;
+}
+.hub.hub-art-ready .room-object.room-object-nearby:focused {
+    -fx-background-color: rgba(255, 243, 196, 0.20);
+    -fx-border-color: #fff3c4, #245a50;
+    -fx-border-width: 3, 2;
+    -fx-border-insets: 0, 3;
+    -fx-border-radius: 6, 3;
+}
+.hub .hub-prompt {
+    -fx-background-color: #1a423c;
+    -fx-border-color: #e9b754;
+    -fx-border-width: 2;
+    -fx-background-radius: 4;
+    -fx-border-radius: 4;
+    -fx-padding: 5 12;
+}
+.hub .hub-prompt-key {
+    -fx-background-color: #e9b754;
+    -fx-text-fill: #261b29;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-padding: 1 7;
+    -fx-background-radius: 3;
+}
+.hub .hub-prompt-title {
+    -fx-text-fill: #f6ebd0;
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+}
+.hub .hub-footer {
+    -fx-background-color: #262033;
+    -fx-border-color: #6c4434;
+    -fx-border-width: 3 0 0 0;
+    -fx-padding: 6 20;
+}
+.hub .hub-interaction {
+    -fx-text-fill: #f6ebd0;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+}
+.hub .hub-controls-hint {
+    -fx-text-fill: #d8c5a3;
+    -fx-font-size: 12px;
+}
+.hub #hub-player.hub-avatar-ready {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+    -fx-graphic-text-gap: 0;
+}
