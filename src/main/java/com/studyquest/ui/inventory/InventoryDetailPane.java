@@ -48,7 +48,7 @@ final class InventoryDetailPane {
         detailScroll.setHbarPolicy(ScrollPane.ScrollBarPolicy.NEVER);
         detailScroll.setVbarPolicy(ScrollPane.ScrollBarPolicy.AS_NEEDED);
         detailScroll.setMinHeight(0);
-        detailScroll.setStyle("-fx-background-color: transparent; -fx-background: transparent; -fx-padding: 0;");
+        detailScroll.getStyleClass().add("detail-scroll");
         VBox.setVgrow(detailScroll, Priority.ALWAYS);
 
         primaryAction.setId("inventory-primary-action");

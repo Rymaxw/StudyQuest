@@ -109,34 +109,35 @@ public final class ItemPresentation {
         return parts.isEmpty() ? "Tidak ada stat yang bertambah" : String.join(", ", parts);
     }
 
+    private static final List<String> RARITY_STYLE_CLASSES = List.of(
+            "rarity-common",
+            "rarity-rare",
+            "rarity-epic",
+            "rarity-legend",
+            "rarity-mythic",
+            "rarity-divine"
+    );
+
     public static String rarityStyleClass(Rarity rarity) {
         return switch (rarity) {
             case COMMON -> "rarity-common";
             case RARE -> "rarity-rare";
-            case EPIC, LEGEND, MYTHIC, DIVINE -> "rarity-epic";
-        };
-    }
-
-    public static String rarityInlineStyle(Rarity rarity) {
-        return switch (rarity) {
-            case COMMON, RARE, EPIC -> "";
-            case LEGEND -> "-fx-text-fill: #7a3e00; -fx-border-color: #b4690e; -fx-background-color: #fff2cc; -fx-background-radius: 3;";
-            case MYTHIC -> "-fx-text-fill: #1a3a7a; -fx-border-color: #2864c6; -fx-background-color: #e8f1ff; -fx-background-radius: 3;";
-            case DIVINE -> "-fx-text-fill: #50187a; -fx-border-color: #7634b1; -fx-background-color: #f3e8ff; -fx-background-radius: 3;";
+            case EPIC -> "rarity-epic";
+            case LEGEND -> "rarity-legend";
+            case MYTHIC -> "rarity-mythic";
+            case DIVINE -> "rarity-divine";
         };
     }
 
     public static void applyRarityBadge(Label label, Rarity rarity) {
         label.setText(rarity.getLabel());
-        label.getStyleClass().removeAll("rarity-common", "rarity-rare", "rarity-epic");
+        label.getStyleClass().removeAll(RARITY_STYLE_CLASSES);
         label.getStyleClass().add(rarityStyleClass(rarity));
-        label.setStyle(rarityInlineStyle(rarity));
     }
 
     public static void clearRarityBadge(Label label) {
         label.setText("");
-        label.getStyleClass().removeAll("rarity-common", "rarity-rare", "rarity-epic");
-        label.setStyle("");
+        label.getStyleClass().removeAll(RARITY_STYLE_CLASSES);
     }
 
     public static ImageView createListIconView() {
