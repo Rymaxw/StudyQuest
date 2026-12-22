@@ -2,8 +2,13 @@ package com.studyquest.battle;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import com.studyquest.item.Consumable;
+import com.studyquest.item.EffectType;
+import com.studyquest.item.Item;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.ObjectInputStream;
@@ -124,14 +129,32 @@ class MonsterTest {
         Monster slimeLv1 = MonsterFactory.create(MonsterType.SLIME, 1);
         assertEquals(30, slimeLv1.getReward().getXp());
         assertEquals(15, slimeLv1.getReward().getGold());
+        assertDrop(slimeLv1.getReward().getBonusItem(), "slime_gel", "Gel Slime", 10, EffectType.HEAL_HP, 20);
 
         Monster goblinLv1 = MonsterFactory.create(MonsterType.GOBLIN, 1);
         assertEquals(60, goblinLv1.getReward().getXp());
         assertEquals(30, goblinLv1.getReward().getGold());
+        assertDrop(goblinLv1.getReward().getBonusItem(), "goblin_fang", "Taring Goblin", 20, EffectType.RESTORE_MP, 15);
 
         Monster dragonLv1 = MonsterFactory.create(MonsterType.DRAGON, 1);
         assertEquals(150, dragonLv1.getReward().getXp());
         assertEquals(80, dragonLv1.getReward().getGold());
+        assertDrop(dragonLv1.getReward().getBonusItem(), "dragon_scale", "Sisik Dragon", 50, EffectType.HEAL_HP, 50);
+
+        // Pembulatan ke bilangan bulat terdekat untuk pecahan .5 (15 x 1,1 = 16,5 -> 17)
+        Monster slimeLv2 = MonsterFactory.create(MonsterType.SLIME, 2);
+        assertEquals(33, slimeLv2.getReward().getXp());
+        assertEquals(17, slimeLv2.getReward().getGold());
+        assertNotSame(slimeLv1.getReward().getBonusItem(), slimeLv2.getReward().getBonusItem(),
+                "Setiap pembuatan monster harus menghasilkan objek drop baru.");
+
+        Monster goblinLv2 = MonsterFactory.create(MonsterType.GOBLIN, 2);
+        assertEquals(66, goblinLv2.getReward().getXp());
+        assertEquals(33, goblinLv2.getReward().getGold());
+
+        Monster dragonLv2 = MonsterFactory.create(MonsterType.DRAGON, 2);
+        assertEquals(165, dragonLv2.getReward().getXp());
+        assertEquals(88, dragonLv2.getReward().getGold());
 
         Monster slimeLv5 = MonsterFactory.create(MonsterType.SLIME, 5);
         assertEquals(42, slimeLv5.getReward().getXp());
@@ -144,6 +167,22 @@ class MonsterTest {
         Monster dragonLv5 = MonsterFactory.create(MonsterType.DRAGON, 5);
         assertEquals(210, dragonLv5.getReward().getXp());
         assertEquals(112, dragonLv5.getReward().getGold());
+    }
+
+    private static void assertDrop(
+            Item item,
+            String expectedId,
+            String expectedName,
+            int expectedPrice,
+            EffectType expectedEffect,
+            int expectedValue
+    ) {
+        Consumable drop = assertInstanceOf(Consumable.class, item);
+        assertEquals(expectedId, drop.getId());
+        assertEquals(expectedName, drop.getName());
+        assertEquals(expectedPrice, drop.getPrice());
+        assertEquals(expectedEffect, drop.getEffectType());
+        assertEquals(expectedValue, drop.getEffectValue());
     }
 
     private static final class FixedRandom extends Random {

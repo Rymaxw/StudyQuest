@@ -110,6 +110,59 @@ class BattleBalancingTest {
     }
 
     @Test
+    void dragonRewardCrossoversAndFreePairingBoundariesMatchBsdAndTrd() {
+        BossQuest easyBoss = new BossQuest(1, "Boss Easy", "",
+                LocalDate.now().plusDays(5), Difficulty.EASY, MonsterType.DRAGON, List.of("Sub 1"));
+        BossQuest mediumBoss = new BossQuest(2, "Boss Medium", "",
+                LocalDate.now().plusDays(5), Difficulty.MEDIUM, MonsterType.DRAGON, List.of("Sub 1"));
+        BossQuest hardBoss = new BossQuest(3, "Boss Hard", "",
+                LocalDate.now().plusDays(5), Difficulty.HARD, MonsterType.DRAGON, List.of("Sub 1"));
+        BossQuest extremeBoss = new BossQuest(4, "Boss Extreme", "",
+                LocalDate.now().plusDays(5), Difficulty.EXTREME, MonsterType.DRAGON, List.of("Sub 1"));
+
+        Reward easyAcademic = easyBoss.calculateReward();
+        Reward mediumAcademic = mediumBoss.calculateReward();
+        Reward hardAcademic = hardBoss.calculateReward();
+        Reward extremeAcademic = extremeBoss.calculateReward();
+
+        assertEquals(80, easyAcademic.getXp());
+        assertEquals(40, easyAcademic.getGold());
+        assertEquals(160, mediumAcademic.getXp());
+        assertEquals(80, mediumAcademic.getGold());
+        assertEquals(280, hardAcademic.getXp());
+        assertEquals(140, hardAcademic.getGold());
+        assertEquals(400, extremeAcademic.getXp());
+        assertEquals(200, extremeAcademic.getGold());
+
+        // Pasangan bebas pada Lv1: Dragon 150/80 vs Easy/Medium/Hard/Extreme
+        Reward dragonLv1 = MonsterFactory.create(MonsterType.DRAGON, 1).getReward();
+        assertEquals(150, dragonLv1.getXp());
+        assertEquals(80, dragonLv1.getGold());
+        assertTrue(dragonLv1.getXp() > easyAcademic.getXp() && dragonLv1.getGold() > easyAcademic.getGold());
+        assertTrue(dragonLv1.getXp() < mediumAcademic.getXp() && dragonLv1.getGold() == mediumAcademic.getGold());
+        assertTrue(dragonLv1.getXp() < hardAcademic.getXp() && dragonLv1.getGold() < hardAcademic.getGold());
+
+        // Titik persilangan Dragon vs Extreme tepat waktu (400 XP / 200 Gold)
+        Reward dragonLv16 = MonsterFactory.create(MonsterType.DRAGON, 16).getReward();
+        assertEquals(375, dragonLv16.getXp());
+        assertEquals(200, dragonLv16.getGold());
+        assertEquals(extremeAcademic.getGold(), dragonLv16.getGold());
+        assertTrue(dragonLv16.getXp() < extremeAcademic.getXp());
+
+        Reward dragonLv17 = MonsterFactory.create(MonsterType.DRAGON, 17).getReward();
+        assertEquals(390, dragonLv17.getXp());
+        assertEquals(208, dragonLv17.getGold());
+        assertTrue(dragonLv17.getGold() > extremeAcademic.getGold());
+        assertTrue(dragonLv17.getXp() < extremeAcademic.getXp());
+
+        Reward dragonLv18 = MonsterFactory.create(MonsterType.DRAGON, 18).getReward();
+        assertEquals(405, dragonLv18.getXp());
+        assertEquals(216, dragonLv18.getGold());
+        assertTrue(dragonLv18.getXp() > extremeAcademic.getXp());
+        assertTrue(dragonLv18.getGold() > extremeAcademic.getGold());
+    }
+
+    @Test
     void weakeningHelpsButDragonStillNeedsLevels() throws Exception {
         int[] expectedHp = {250, 200, 150};
         double[] expectedProgress = {0.0, 0.5, 1.0};

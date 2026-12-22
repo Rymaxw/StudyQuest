@@ -189,7 +189,7 @@ class QuestSaveFailureTest {
         assertTrue(mergedListeners.contains(updatedSideListener));
 
         // 4. Direct domain notifications fire once per live listener with zero duplicate notifications
-        LocalDate today = LocalDate.of(2026, 12, 22);
+        LocalDate today = q2.getCreatedAt();
         state.getQuestManager().completeQuest(q2.getId(), heroBefore, today);
         state.getQuestManager().recordBossDefeated(boss.getId(), today);
 
