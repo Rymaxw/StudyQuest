@@ -270,9 +270,14 @@ class BossRewardPersistenceTest {
         assertTrue(controller.isBattleVictorySavePending());
         assertEquals(0, controller.getStats().getBossesDefeated());
 
-        // Logout gagal mempertahankan sesi dan tidak menulis HP berkurang tanpa kemenangan
+        // Logout saat kemenangan tertunda simpan ditolak sebelum menyentuh disk dan mempertahankan sesi
+        assertThrows(IllegalStateException.class, controller::logout);
+        assertNotNull(controller.getState());
+        assertTrue(controller.isBattleVictorySavePending());
+
+        // Close / saveNow gagal mempertahankan sesi dan tidak menulis HP berkurang tanpa kemenangan
         repo.failNextSave = true;
-        assertThrows(UncheckedIOException.class, controller::logout);
+        assertThrows(IOException.class, controller::saveNow);
         assertNotNull(controller.getState());
         assertTrue(controller.isBattleVictorySavePending());
 

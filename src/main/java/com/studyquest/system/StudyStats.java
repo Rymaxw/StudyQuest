@@ -93,7 +93,8 @@ public final class StudyStats implements Serializable {
         return getWeeklySummary(LocalDate.now());
     }
 
-    Map<LocalDate, Integer> getWeeklySummary(LocalDate today) {
+    /** Tujuh tanggal berurutan hingga tanggal acuan yang diberikan, termasuk hari tanpa XP. */
+    public Map<LocalDate, Integer> getWeeklySummary(LocalDate today) {
         Map<LocalDate, Integer> summary = new LinkedHashMap<>();
         for (int offset = DAYS_PER_WEEK - 1; offset >= 0; offset--) {
             LocalDate day = today.minusDays(offset);

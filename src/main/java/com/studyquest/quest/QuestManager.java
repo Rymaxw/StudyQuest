@@ -241,11 +241,37 @@ public class QuestManager implements Serializable {
             character.getInventory().addItem(bonus);
         }
 
-        if (wasOverdue && applyOverdueFlagIfNeeded(quest)) {
+        if (wasOverdue && QuestOverdueSupport.applyOverdueFlagIfNeeded(quest)) {
             fireEvent(new GameEvent(EventType.QUEST_OVERDUE, 0, today, false));
         }
         fireEvent(new GameEvent(EventType.QUEST_COMPLETED, reward.getXp(), today, onTime));
         return reward;
+    }
+
+    /**
+     * Memeriksa apakah ada Daily rollover atau penalti overdue/failed yang belum diterapkan pada tanggal uji.
+     *
+     * @param today tanggal sesi saat ini
+     * @return true jika {@link #checkOverdue(Character, LocalDate)} perlu dijalankan
+     */
+    public boolean hasPendingOverdue(LocalDate today) {
+        return QuestOverdueSupport.hasPendingOverdue(quests, today);
+    }
+
+    /**
+     * Mengembalikan alasan blokir hapus quest (khusus Boss Quest dengan reward battle tertunda/ambigu),
+     * atau null jika quest boleh dihapus.
+     */
+    public static String getDeletionBlockedReason(Quest quest) {
+        if (quest instanceof BossQuest boss) {
+            if (boss.hasPendingBattleReward()) {
+                return "Boss Quest tidak dapat dihapus sebelum reward battle yang tertunda diklaim.";
+            }
+            if (boss.isBattleRewardAmbiguous() || boss.isBattleStateInconsistent()) {
+                return "Boss Quest tidak dapat dihapus karena status klaim reward battle lama belum dapat dipastikan.";
+            }
+        }
+        return null;
     }
 
     /**
@@ -263,38 +289,7 @@ public class QuestManager implements Serializable {
      * Varian deterministik {@link #checkOverdue(Character)} dengan tanggal uji.
      */
     public int checkOverdue(Character character, LocalDate today) {
-        Objects.requireNonNull(character, "Karakter wajib diisi.");
-        Objects.requireNonNull(today, "Tanggal hari ini wajib diisi.");
-        int processedCount = 0;
-
-        for (Quest quest : quests) {
-            if (quest instanceof DailyQuest daily) {
-                daily.refreshForDate(today);
-                continue;
-            }
-            if (quest.getStatus() != QuestStatus.ACTIVE) {
-                continue;
-            }
-            long daysLate = quest.getDaysLate(today);
-            if (daysLate <= 0) {
-                continue;
-            }
-
-            boolean changed = false;
-            if (applyOverdueFlagIfNeeded(quest)) {
-                fireEvent(new GameEvent(EventType.QUEST_OVERDUE, 0, today, false));
-                changed = true;
-            }
-            if (daysLate > Quest.LATE_MAX_DAYS && applyFailedPenaltyIfNeeded(quest)) {
-                character.loseXP(Quest.FAILED_XP_PENALTY);
-                fireEvent(new GameEvent(EventType.QUEST_FAILED, 0, today, false));
-                changed = true;
-            }
-            if (changed) {
-                processedCount++;
-            }
-        }
-        return processedCount;
+        return QuestOverdueSupport.checkOverdue(quests, character, today, this::fireEvent);
     }
 
     /**
@@ -348,6 +343,10 @@ public class QuestManager implements Serializable {
         ensureListeners().remove(listener);
     }
 
+    public List<GameEventListener> getListeners() {
+        return Collections.unmodifiableList(new ArrayList<>(ensureListeners()));
+    }
+
     protected void fireEvent(GameEvent event) {
         Objects.requireNonNull(event, "Event wajib diisi.");
         List<GameEventListener> snapshot = new ArrayList<>(ensureListeners());
@@ -361,32 +360,6 @@ public class QuestManager implements Serializable {
             listeners = new ArrayList<>();
         }
         return listeners;
-    }
-
-    private boolean applyOverdueFlagIfNeeded(Quest quest) {
-        if (quest instanceof WeeklyQuest weekly && !weekly.isOverduePenaltyApplied()) {
-            weekly.markOverduePenaltyApplied();
-            return true;
-        }
-        if (quest instanceof BossQuest boss && !boss.isOverduePenaltyApplied()) {
-            boss.markOverduePenaltyApplied();
-            return true;
-        }
-        return false;
-    }
-
-    private boolean applyFailedPenaltyIfNeeded(Quest quest) {
-        if (quest instanceof WeeklyQuest weekly && !weekly.isFailedPenaltyApplied()) {
-            weekly.markFailedPenaltyApplied();
-            weekly.markFailed();
-            return true;
-        }
-        if (quest instanceof BossQuest boss && !boss.isFailedPenaltyApplied()) {
-            boss.markFailedPenaltyApplied();
-            boss.markFailed();
-            return true;
-        }
-        return false;
     }
 
     private void readObject(ObjectInputStream in) throws IOException, ClassNotFoundException {

@@ -1,0 +1,72 @@
+.scene-backdrop-host {
+    -fx-background-color: #271a2c;
+}
+.scene-backdrop-host.scene-art-missing {
+    -fx-background-color: #2c1e31;
+    -fx-border-color: -theme-wood;
+    -fx-border-width: 6;
+}
+.scene-backdrop-scrim {
+    -fx-background-color: rgba(24, 17, 36, 0.28);
+}
+
+.scene-account > .account-form,
+.scene-profile > .profile-panel,
+.scene-battle.battle-select > .battle-panel,
+.scene-battle.battle-outcome > .battle-panel {
+    -fx-background-color: -theme-paper;
+    -fx-background-radius: 4;
+    -fx-border-color: #382130, #e8c787;
+    -fx-border-width: 2, 1;
+    -fx-border-insets: 0, 2;
+    -fx-border-radius: 4, 2;
+    -fx-effect: dropshadow(gaussian, rgba(20, 12, 28, 0.45), 18, 0.2, 0, 6);
+}
+.scene-battle.battle-select > .battle-panel,
+.scene-battle.battle-outcome > .battle-panel {
+    -fx-padding: 20 32;
+}
+.scene-battle.battle-live > .battle-panel {
+    -fx-background-color: #eee2cb;
+    -fx-background-radius: 4;
+    -fx-border-color: #382130, #d9c4a0;
+    -fx-border-width: 2, 1;
+    -fx-border-insets: 0, 2;
+    -fx-border-radius: 4, 2;
+    -fx-padding: 20 32;
+    -fx-effect: dropshadow(gaussian, rgba(20, 12, 28, 0.40), 14, 0.2, 0, 4);
+}
+
+.scene-quest-board > .paper,
+.scene-quest-detail > .paper,
+.scene-items > .paper,
+.scene-progress > .paper {
+    -fx-background-color: -theme-paper;
+    -fx-background-radius: 4;
+    -fx-border-color: #382130, #e8c787;
+    -fx-border-width: 2, 1;
+    -fx-border-insets: 0, 2;
+    -fx-border-radius: 4, 2;
+    -fx-effect: dropshadow(gaussian, rgba(20, 12, 28, 0.40), 14, 0.2, 0, 4);
+}
+
+.scene-account .account-header,
+.scene-profile .profile-header,
+.scene-items .panel-heading,
+.scene-progress .panel-heading {
+    -fx-border-color: -theme-wood;
+    -fx-border-width: 0 0 1 0;
+}
+
+.dialog-pane.quest-journal {
+    -fx-border-color: #382130;
+    -fx-border-width: 2;
+}
+
+#quest-table .quest-banner-cell {
+    -fx-padding: 5 10;
+    -fx-alignment: center;
+}
+.scene-quest-detail .quest-banner {
+    -fx-effect: none;
+}

@@ -2,7 +2,6 @@ package com.studyquest.system;
 
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.ObjectInputFilter;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.io.OutputStream;
@@ -88,8 +87,7 @@ public final class FileDataRepository implements DataRepository {
     private GameState read(Path path, String username) throws IOException {
         try (InputStream rawInput = Files.newInputStream(path);
                 ObjectInputStream input = new ObjectInputStream(rawInput)) {
-            input.setObjectInputFilter(ObjectInputFilter.Config.createFilter(
-                    "maxdepth=64;maxrefs=100000;maxbytes=10485760;com.studyquest.**;java.base/*;!*"));
+            input.setObjectInputFilter(SerializationFilter.create());
             Object value = input.readObject();
             if (!(value instanceof GameState state) || state.getUser() == null
                     || !username.equals(state.getUser().getUsername())) {

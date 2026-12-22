@@ -1,0 +1,207 @@
+.account-form {
+    -fx-padding: 28 32;
+    -fx-border-color: -theme-wood;
+    -fx-border-width: 2;
+    -fx-background-radius: 4;
+    -fx-border-radius: 4;
+}
+.account-form .account-header {
+    -fx-padding: 0 0 12 0;
+    -fx-border-color: -theme-border;
+    -fx-border-width: 0 0 1 0;
+}
+.account-form .account-subtitle {
+    -fx-text-fill: -theme-wood;
+    -fx-font-size: 14px;
+}
+.account-form .field-label {
+    -fx-font-weight: bold;
+    -fx-font-size: 14px;
+    -fx-text-fill: -theme-ink;
+}
+.account-form .account-hint {
+    -fx-text-fill: -theme-wood;
+    -fx-font-size: 13px;
+}
+.account-form .account-status {
+    -fx-text-fill: -theme-wood;
+    -fx-font-size: 14px;
+    -fx-min-height: 20;
+    -fx-padding: 2 0;
+}
+.account-form .account-error {
+    -fx-text-fill: #9b1c1c;
+    -fx-background-color: transparent;
+    -fx-border-width: 0;
+    -fx-padding: 2 0;
+    -fx-font-weight: normal;
+}
+.account-form .account-actions {
+    -fx-padding: 6 0 0 0;
+}
+.account-form .class-choice {
+    -fx-background-color: -theme-surface;
+    -fx-border-color: -theme-border;
+    -fx-border-width: 2;
+    -fx-border-insets: 0;
+    -fx-background-radius: 3;
+    -fx-border-radius: 3;
+    -fx-padding: 10 14;
+    -fx-alignment: center-left;
+}
+.account-form .class-choice:hover {
+    -fx-background-color: #eee2cb;
+    -fx-border-color: -theme-wood;
+}
+.account-form .class-choice:selected {
+    -fx-background-color: #f2f8f5;
+    -fx-border-color: -theme-teal;
+    -fx-font-weight: bold;
+}
+.account-form .class-choice:focused {
+    -fx-border-color: -theme-focus, -theme-paper;
+    -fx-border-width: 2, 2;
+    -fx-border-insets: -2, 0;
+    -fx-border-radius: 5, 3;
+}
+.account-form .character-preview {
+    -fx-background-color: -theme-surface;
+    -fx-border-color: -theme-border;
+    -fx-border-width: 1;
+    -fx-background-radius: 3;
+    -fx-border-radius: 3;
+    -fx-padding: 12 14;
+    -fx-text-fill: -theme-ink;
+    -fx-font-size: 14px;
+}
+
+.profile-panel {
+    -fx-padding: 24 32;
+}
+.profile-panel .profile-header {
+    -fx-padding: 0 0 12 0;
+    -fx-border-color: -theme-wood;
+    -fx-border-width: 0 0 1 0;
+}
+.profile-panel .profile-portrait {
+    -fx-background-color: #265c5c;
+    -fx-border-color: #e9b754;
+    -fx-border-width: 3;
+    -fx-background-radius: 4;
+    -fx-border-radius: 4;
+}
+.profile-panel .profile-portrait-initial {
+    -fx-font-family: "Georgia";
+    -fx-font-size: 32px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #f6ebd0;
+}
+.profile-panel .profile-portrait-class {
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #f0cf7d;
+}
+.profile-panel .profile-name {
+    -fx-font-family: "Georgia";
+    -fx-font-size: 22px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -theme-ink;
+}
+.profile-panel .profile-meta {
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -theme-wood;
+}
+.profile-panel .profile-gold {
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -theme-teal;
+}
+.profile-panel .profile-vitals {
+    -fx-background-color: -theme-surface;
+    -fx-border-color: -theme-border;
+    -fx-border-width: 1;
+    -fx-background-radius: 3;
+    -fx-border-radius: 3;
+    -fx-padding: 14 16;
+}
+.profile-panel .profile-meter-label {
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -theme-wood;
+}
+.profile-panel .profile-meter-value {
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -theme-ink;
+}
+.profile-panel .profile-meter-bar > .track {
+    -fx-background-color: #e5d7be;
+    -fx-background-insets: 0;
+    -fx-background-radius: 2;
+}
+.profile-panel .profile-meter-bar > .bar {
+    -fx-background-insets: 0;
+    -fx-background-radius: 2;
+    -fx-padding: 0;
+}
+.profile-panel .profile-bar-hp > .bar { -fx-background-color: #a63a2b; }
+.profile-panel .profile-bar-mp > .bar { -fx-background-color: #265c8f; }
+.profile-panel .profile-bar-xp > .bar { -fx-background-color: #2d6a4f; }
+.profile-panel .profile-divider {
+    -fx-background-color: -theme-border;
+}
+.profile-panel .profile-section-title {
+    -fx-font-family: "Georgia";
+    -fx-font-size: 17px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -theme-ink;
+}
+.profile-panel .profile-stats-grid,
+.profile-panel .profile-card-box,
+.profile-panel .profile-equip-grid {
+    -fx-background-color: -theme-surface;
+    -fx-border-color: -theme-border;
+    -fx-border-width: 1;
+    -fx-background-radius: 3;
+    -fx-border-radius: 3;
+    -fx-padding: 12 16;
+}
+.profile-panel .profile-stat-label,
+.profile-panel .profile-slot-label {
+    -fx-font-size: 14px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -theme-wood;
+}
+.profile-panel .profile-stat-value {
+    -fx-font-size: 18px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -theme-teal;
+}
+.profile-panel .profile-skill-name {
+    -fx-font-size: 16px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -theme-teal;
+}
+.profile-panel .profile-detail {
+    -fx-font-size: 14px;
+    -fx-text-fill: -theme-ink;
+}
+.profile-panel .profile-mp-warning {
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-text-fill: -theme-error;
+}
+.profile-panel .profile-equip-name {
+    -fx-font-size: 14px;
+    -fx-text-fill: -theme-wood;
+}
+.profile-panel .profile-equip-name.profile-equip-filled {
+    -fx-font-weight: bold;
+    -fx-text-fill: -theme-ink;
+}
+.profile-panel .profile-equip-bonus {
+    -fx-font-size: 13px;
+    -fx-text-fill: -theme-teal;
+    -fx-font-weight: bold;
+}
