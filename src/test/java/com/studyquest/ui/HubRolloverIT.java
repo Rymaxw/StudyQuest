@@ -30,13 +30,16 @@ import com.studyquest.system.GameController;
 import com.studyquest.system.GameState;
 import javafx.application.Platform;
 import javafx.event.Event;
+import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.image.ImageView;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 import javafx.stage.Window;
 import org.junit.jupiter.api.AfterAll;
@@ -195,9 +198,15 @@ class HubRolloverIT {
             StackPane root = fx(StackPane::new);
             Router router = fx(() -> {
                 Scene scene = new Scene(root, 1280, 720);
+                scene.getStylesheets().add(MainApp.class.getResource("/styles/theme.css").toExternalForm());
                 stage.setScene(scene);
+                stage.setX(-2000);
+                stage.setY(-2000);
                 Router r = new Router(controller, stage, root);
                 r.show("PROFILE");
+                stage.show();
+                root.applyCss();
+                root.layout();
                 return r;
             });
 
@@ -210,13 +219,22 @@ class HubRolloverIT {
                 root.layout();
                 return null;
             });
-            assertNotEquals("S04", fx(router::getCurrentScreen));
-            assertNull(fx(() -> root.lookup("#hub-hud")));
-            assertNotNull(fx(() -> root.lookup("#hub-recovery")));
-            assertNotNull(fx(() -> root.lookup("#hub-recovery-retry")));
+            Button firstRetry = fx(() -> assertRecoveryPresentationAndFocus(router, root, stage.getScene()));
             assertEquals(QuestStatus.COMPLETED, repo.load("hubretry").getQuestManager().findById(daily.getId()).getStatus());
 
             int writesBeforeRetry = repo.successfulSaves;
+            repo.failNextSave = true;
+            fx(() -> {
+                firstRetry.fire();
+                root.applyCss();
+                root.layout();
+                return null;
+            });
+            Button secondRetry = fx(() -> assertRecoveryPresentationAndFocus(router, root, stage.getScene()));
+            assertNotSame(firstRetry, secondRetry, "Repeated recovery must install a fresh retry button");
+            assertEquals(writesBeforeRetry, repo.successfulSaves);
+            assertEquals(QuestStatus.COMPLETED, repo.load("hubretry").getQuestManager().findById(daily.getId()).getStatus());
+
             fx(() -> {
                 ((Button) root.lookup("#hub-recovery-retry")).fire();
                 root.applyCss();
@@ -226,13 +244,85 @@ class HubRolloverIT {
             assertEquals(writesBeforeRetry + 1, repo.successfulSaves);
             assertEquals("S04", fx(router::getCurrentScreen));
             assertNotNull(fx(() -> root.lookup("#hub-hud")));
+            assertNull(fx(() -> root.lookup("#hub-recovery")));
+            assertNull(fx(() -> root.lookup("#hub-recovery-message")));
+            assertNull(fx(() -> root.lookup("#hub-recovery-retry")));
+            assertNull(fx(() -> root.lookup("#scene-backdrop")));
             assertEquals(QuestStatus.ACTIVE, controller.getQuestById(daily.getId()).getStatus());
+            assertEquals(QuestStatus.ACTIVE, repo.load("hubretry").getQuestManager().findById(daily.getId()).getStatus());
         } finally {
             fx(() -> {
                 stage.hide();
                 return null;
             });
         }
+    }
+
+    private static Button assertRecoveryPresentationAndFocus(Router router, StackPane root, Scene scene) {
+        assertEquals("S04_RECOVERY", router.getCurrentScreen());
+        assertNull(root.lookup("#hub-hud"));
+        assertEquals(1, root.lookupAll("#hub-recovery").size());
+        assertEquals(1, root.lookupAll("#hub-recovery-message").size());
+        assertEquals(1, root.lookupAll("#hub-recovery-retry").size());
+        assertEquals(1, root.lookupAll("#scene-backdrop").size());
+
+        VBox card = (VBox) root.lookup("#hub-recovery");
+        Label title = (Label) card.getChildren().getFirst();
+        Label message = (Label) root.lookup("#hub-recovery-message");
+        Button retry = (Button) root.lookup("#hub-recovery-retry");
+        Node backdropNode = root.lookup("#scene-backdrop");
+
+        assertEquals("Gagal Memperbarui Status Quest", title.getText());
+        assertTrue(title.isWrapText());
+        assertEquals("Pembaruan status quest belum tersimpan. Coba lagi.", message.getText());
+        assertTrue(message.isWrapText());
+        assertFalse(retry.isDisabled());
+        assertTrue(retry.isFocusTraversable());
+        assertSame(retry, scene.getFocusOwner(), "Retry button should hold scene focus on S04_RECOVERY");
+
+        assertInstanceOf(StackPane.class, card.getParent());
+        StackPane wrapper = (StackPane) card.getParent();
+        int backdropIndex = wrapper.getChildren().indexOf(backdropNode);
+        int cardIndex = wrapper.getChildren().indexOf(card);
+        assertTrue(backdropIndex >= 0 && backdropIndex < cardIndex, "Backdrop must sit behind recovery card");
+        assertFalse(backdropNode.isManaged());
+        assertTrue(backdropNode.isMouseTransparent());
+        assertFalse(backdropNode.isFocusTraversable());
+        assertInstanceOf(ImageView.class, backdropNode);
+        ImageView backdrop = (ImageView) backdropNode;
+        assertNotNull(backdrop.getImage());
+        assertFalse(backdrop.getImage().isError());
+        assertEquals(1280.0, backdrop.getImage().getWidth(), 0.1);
+        assertEquals(720.0, backdrop.getImage().getHeight(), 0.1);
+
+        Bounds rootBounds = root.localToScene(root.getLayoutBounds());
+        Bounds cardBounds = card.localToScene(card.getLayoutBounds());
+        assertTrue(cardBounds.getWidth() > 0.0 && cardBounds.getWidth() <= 480.0,
+                "Card width must be positive and <= 480, was " + cardBounds.getWidth());
+        double expectedHeight = card.prefHeight(cardBounds.getWidth());
+        assertTrue(cardBounds.getHeight() > 0.0);
+        assertEquals(expectedHeight, cardBounds.getHeight(), 2.0,
+                "Card height should match prefHeight(actualWidth)");
+        assertTrue(cardBounds.getMinY() >= 20.0, "Card must leave a clear top gutter");
+        assertTrue(rootBounds.getMaxY() - cardBounds.getMaxY() >= 20.0, "Card must leave a clear bottom gutter");
+        assertEquals(rootBounds.getCenterX(), cardBounds.getCenterX(), 2.0, "Card must be horizontally centered");
+        assertEquals(rootBounds.getCenterY(), cardBounds.getCenterY(), 2.0, "Card must be vertically centered");
+
+        Bounds titleBounds = title.localToScene(title.getLayoutBounds());
+        Bounds messageBounds = message.localToScene(message.getLayoutBounds());
+        Bounds retryBounds = retry.localToScene(retry.getLayoutBounds());
+        assertContainedWithin(cardBounds, titleBounds, "title");
+        assertContainedWithin(cardBounds, messageBounds, "message");
+        assertContainedWithin(cardBounds, retryBounds, "retry");
+        assertTrue(titleBounds.getMaxY() <= messageBounds.getMinY() + 0.5, "Title must sit above message");
+        assertTrue(messageBounds.getMaxY() <= retryBounds.getMinY() + 0.5, "Message must sit above retry button");
+        return retry;
+    }
+
+    private static void assertContainedWithin(Bounds outer, Bounds inner, String label) {
+        assertTrue(inner.getMinX() >= outer.getMinX() - 0.5 && inner.getMaxX() <= outer.getMaxX() + 0.5
+                && inner.getMinY() >= outer.getMinY() - 0.5 && inner.getMaxY() <= outer.getMaxY() + 0.5,
+                label + " bounds " + inner + " must stay inside card bounds " + outer);
     }
 
     @Test
