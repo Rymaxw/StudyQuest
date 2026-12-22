@@ -146,6 +146,14 @@
     -fx-border-radius: 4;
     -fx-padding: 12 14;
 }
+.item-panel .detail-scroll {
+    -fx-background-color: transparent;
+    -fx-background: transparent;
+    -fx-padding: 0;
+}
+.item-panel .detail-scroll > .viewport {
+    -fx-background-color: transparent;
+}
 .item-panel .rarity-common {
     -fx-font-size: 13px;
     -fx-font-weight: bold;
@@ -163,6 +171,39 @@
     -fx-border-color: -theme-focus;
     -fx-border-width: 1;
     -fx-border-radius: 3;
+    -fx-padding: 1 6;
+}
+.item-panel .rarity-legend {
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #7a3e00;
+    -fx-border-color: #b4690e;
+    -fx-border-width: 1;
+    -fx-border-radius: 3;
+    -fx-background-color: #fff2cc;
+    -fx-background-radius: 3;
+    -fx-padding: 1 6;
+}
+.item-panel .rarity-mythic {
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #1a3a7a;
+    -fx-border-color: #2864c6;
+    -fx-border-width: 1;
+    -fx-border-radius: 3;
+    -fx-background-color: #e8f1ff;
+    -fx-background-radius: 3;
+    -fx-padding: 1 6;
+}
+.item-panel .rarity-divine {
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-text-fill: #50187a;
+    -fx-border-color: #7634b1;
+    -fx-border-width: 1;
+    -fx-border-radius: 3;
+    -fx-background-color: #f3e8ff;
+    -fx-background-radius: 3;
     -fx-padding: 1 6;
 }
 .item-panel .status-banner-ok {
