@@ -348,8 +348,8 @@ class BossRouteIT {
             root.layout();
 
             String statusText = ((Label) root.lookup("#battle-status")).getText();
-            assertTrue(statusText.contains("+20 XP"), statusText);
-            assertTrue(statusText.contains("+10 gold"), statusText);
+            assertTrue(statusText.contains("+30 XP"), statusText);
+            assertTrue(statusText.contains("+15 gold"), statusText);
             assertTrue(statusText.contains("Item: Gel Slime"), statusText);
             assertTrue(statusText.contains("Level 1 → 2 (+1)"), statusText);
             assertTrue(statusText.contains("HP maks 120 → 140"), statusText);
