@@ -76,8 +76,9 @@ public final class ShopPanel implements Panel {
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
         tabs.getTabs().addAll(buyTab.getTab(), sellTab.getTab(), servicesTab.getTab());
         tabs.getSelectionModel().selectedItemProperty().addListener((obs, oldTab, newTab) -> {
-            if (!syncingTabs) {
+            if (!syncingTabs && oldTab != newTab) {
                 sellTab.clearSelection();
+                ItemPresentation.clearStatus(statusLabel);
             }
         });
         VBox.setVgrow(tabs, Priority.ALWAYS);

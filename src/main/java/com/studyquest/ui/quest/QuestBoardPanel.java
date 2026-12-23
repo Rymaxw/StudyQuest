@@ -29,6 +29,7 @@ import javafx.scene.control.TableCell;
 import javafx.scene.control.TableColumn;
 import javafx.scene.control.TableRow;
 import javafx.scene.control.TableView;
+import javafx.scene.control.Tooltip;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -40,6 +41,25 @@ import javafx.scene.layout.VBox;
  * Panel S05: Daftar quest, filter jenis/status, urutkan deadline, dan aksi CRUD.
  */
 public final class QuestBoardPanel implements Panel {
+    private static final double BANNER_COL_WIDTH = 116;
+    private static final double TITLE_COL_MIN_WIDTH = 320;
+    private static final double TITLE_COL_PREF_WIDTH = 432;
+    private static final double TYPE_COL_MIN_WIDTH = 84;
+    private static final double TYPE_COL_PREF_WIDTH = 90;
+    private static final double TYPE_COL_MAX_WIDTH = 96;
+    private static final double DIFF_COL_MIN_WIDTH = 108;
+    private static final double DIFF_COL_PREF_WIDTH = 112;
+    private static final double DIFF_COL_MAX_WIDTH = 118;
+    private static final double DEADLINE_COL_MIN_WIDTH = 114;
+    private static final double DEADLINE_COL_PREF_WIDTH = 120;
+    private static final double DEADLINE_COL_MAX_WIDTH = 126;
+    private static final double STATUS_COL_MIN_WIDTH = 116;
+    private static final double STATUS_COL_PREF_WIDTH = 120;
+    private static final double STATUS_COL_MAX_WIDTH = 126;
+    private static final double PROGRESS_COL_MIN_WIDTH = 86;
+    private static final double PROGRESS_COL_PREF_WIDTH = 90;
+    private static final double PROGRESS_COL_MAX_WIDTH = 96;
+
     private final GameController controller;
     private final Router router;
 
@@ -113,35 +133,69 @@ public final class QuestBoardPanel implements Panel {
         questTable.setPlaceholder(new Label("Belum ada quest. Klik Tambah Quest untuk mencatat tugas kuliahmu."));
 
         TableColumn<Quest, JournalArt.Banner> bannerCol = createBannerColumn();
-
-        TableColumn<Quest, String> titleCol = new TableColumn<>("Judul");
-        titleCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getTitle()));
+        TableColumn<Quest, String> titleCol = createTitleColumn();
 
         TableColumn<Quest, String> typeCol = new TableColumn<>("Jenis");
         typeCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getType()));
+        configureFixedRangeColumn(typeCol, TYPE_COL_MIN_WIDTH, TYPE_COL_PREF_WIDTH, TYPE_COL_MAX_WIDTH);
 
         TableColumn<Quest, String> diffCol = new TableColumn<>("Kesulitan");
         diffCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getDifficulty().name()));
+        configureFixedRangeColumn(diffCol, DIFF_COL_MIN_WIDTH, DIFF_COL_PREF_WIDTH, DIFF_COL_MAX_WIDTH);
 
         TableColumn<Quest, String> deadlineCol = new TableColumn<>("Deadline");
         deadlineCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getDeadline().toString()));
+        configureFixedRangeColumn(deadlineCol, DEADLINE_COL_MIN_WIDTH, DEADLINE_COL_PREF_WIDTH, DEADLINE_COL_MAX_WIDTH);
 
         TableColumn<Quest, String> statusCol = new TableColumn<>("Status");
         statusCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getStatus().name()));
+        configureFixedRangeColumn(statusCol, STATUS_COL_MIN_WIDTH, STATUS_COL_PREF_WIDTH, STATUS_COL_MAX_WIDTH);
 
         TableColumn<Quest, String> progressCol = new TableColumn<>("Progres");
         progressCol.setCellValueFactory(data -> new SimpleStringProperty(formatProgress(data.getValue())));
+        configureFixedRangeColumn(progressCol, PROGRESS_COL_MIN_WIDTH, PROGRESS_COL_PREF_WIDTH, PROGRESS_COL_MAX_WIDTH);
 
         questTable.getColumns().addAll(bannerCol, titleCol, typeCol, diffCol, deadlineCol, statusCol, progressCol);
         configureRowFactory();
         questTable.getSelectionModel().selectedItemProperty().addListener((obs, oldVal, newVal) -> updateActionButtons());
     }
 
+    private TableColumn<Quest, String> createTitleColumn() {
+        TableColumn<Quest, String> titleCol = new TableColumn<>("Judul");
+        titleCol.setMinWidth(TITLE_COL_MIN_WIDTH);
+        titleCol.setPrefWidth(TITLE_COL_PREF_WIDTH);
+        titleCol.setCellValueFactory(data -> new SimpleStringProperty(data.getValue().getTitle()));
+        titleCol.setCellFactory(col -> new TableCell<>() {
+            private final Tooltip fullTitleTooltip = new Tooltip();
+
+            @Override
+            protected void updateItem(String title, boolean empty) {
+                super.updateItem(title, empty);
+                if (empty || title == null) {
+                    setText(null);
+                    setTooltip(null);
+                    return;
+                }
+                setText(title);
+                fullTitleTooltip.setText(title);
+                setTooltip(fullTitleTooltip);
+            }
+        });
+        return titleCol;
+    }
+
+    private static void configureFixedRangeColumn(
+            TableColumn<Quest, ?> column, double minWidth, double prefWidth, double maxWidth) {
+        column.setMinWidth(minWidth);
+        column.setPrefWidth(prefWidth);
+        column.setMaxWidth(maxWidth);
+    }
+
     private TableColumn<Quest, JournalArt.Banner> createBannerColumn() {
         TableColumn<Quest, JournalArt.Banner> bannerCol = new TableColumn<>("Panji");
-        bannerCol.setMinWidth(116);
-        bannerCol.setPrefWidth(116);
-        bannerCol.setMaxWidth(116);
+        bannerCol.setMinWidth(BANNER_COL_WIDTH);
+        bannerCol.setPrefWidth(BANNER_COL_WIDTH);
+        bannerCol.setMaxWidth(BANNER_COL_WIDTH);
         bannerCol.setSortable(false);
         bannerCol.setResizable(false);
         bannerCol.setCellValueFactory(data -> new ReadOnlyObjectWrapper<>(JournalArt.bannerFor(data.getValue())));
