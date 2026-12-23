@@ -908,6 +908,87 @@ class InventoryShopUiIT {
         }
     }
 
+    @Test
+    void shopTabSwitchClearsStaleSuccessAndErrorStatusWhilePreservingActiveTabErrors() throws Exception {
+        FailOnceRepository repo = new FailOnceRepository(folder);
+        GameController controller = new GameController(repo);
+        controller.register("shoptabmsg", "secret123");
+        controller.createCharacter("Warrior", "Pedagang");
+        controller.getState().getUser().getCharacter().gainXP(100);
+        controller.getState().getUser().getCharacter().getInventory().addGold(500);
+        controller.saveNow();
+
+        StackPane root = fx(StackPane::new);
+        Stage stage = fx(() -> {
+            Scene scene = new Scene(root, 1280, 720);
+            scene.getStylesheets().add(MainApp.class.getResource("/styles/theme.css").toExternalForm());
+            Stage s = new Stage();
+            s.setScene(scene);
+            return s;
+        });
+        fx(() -> {
+            Router r = new Router(controller, stage, root);
+            r.show("S09");
+            layout(root);
+            return r;
+        });
+
+        try {
+            fx(() -> {
+                TabPane tabs = (TabPane) root.lookup("#shop-tabs");
+                Label status = (Label) root.lookup("#shop-status");
+                ListView<Item> catalog = listView(root, "shop-catalog-list");
+
+                catalog.getSelectionModel().select(0);
+                layout(root);
+                click(root, "shop-buy-button");
+                assertTrue(status.getText().contains("Potion HP berhasil dibeli"));
+                assertTrue(status.getStyleClass().contains("status-banner-ok"));
+
+                tabs.getSelectionModel().select(1);
+                layout(root);
+                assertWithinBounds(root);
+                assertEquals("", status.getText(), "Pesan beli lama harus dibersihkan saat pindah ke tab Jual");
+                assertFalse(status.getStyleClass().contains("status-banner-ok"));
+                assertFalse(status.getStyleClass().contains("status-banner-error"));
+                assertEquals(-1, listView(root, "shop-sell-list").getSelectionModel().getSelectedIndex());
+
+                tabs.getSelectionModel().select(2);
+                layout(root);
+                assertWithinBounds(root);
+                assertEquals("", status.getText());
+                click(root, "shop-expand-bag");
+                assertTrue(status.getText().contains("21/25"));
+                assertTrue(status.getStyleClass().contains("status-banner-ok"));
+
+                tabs.getSelectionModel().select(0);
+                layout(root);
+                assertEquals("", status.getText(), "Pesan layanan harus dibersihkan saat kembali ke tab Beli");
+                assertFalse(status.getStyleClass().contains("status-banner-ok"));
+
+                int goldBeforeFail = controller.getState().getUser().getCharacter().getInventory().getGold();
+                catalog.getSelectionModel().select(0);
+                layout(root);
+                repo.failNextSave = true;
+                click(root, "shop-buy-button");
+                assertTrue(status.getText().contains("belum tersimpan"));
+                assertTrue(status.getStyleClass().contains("status-banner-error"));
+                assertEquals(goldBeforeFail, controller.getState().getUser().getCharacter().getInventory().getGold());
+
+                tabs.getSelectionModel().select(1);
+                layout(root);
+                assertEquals("", status.getText(), "Pesan error tab sebelumnya harus dibersihkan saat pindah tab");
+                assertFalse(status.getStyleClass().contains("status-banner-error"));
+                return null;
+            });
+        } finally {
+            fx(() -> {
+                stage.close();
+                return null;
+            });
+        }
+    }
+
     private static void assertShopActiveTabContrast(TabPane shopTabs, int expectedSelectedIndex) {
         var tabHeaders = new ArrayList<>(shopTabs.lookupAll(".tab-header-area > .headers-region > .tab"));
         assertEquals(3, tabHeaders.size(), "Harus ada 3 header tab Toko");
