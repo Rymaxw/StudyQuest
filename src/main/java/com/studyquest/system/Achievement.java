@@ -4,7 +4,6 @@ import java.io.Serializable;
 import java.time.LocalDate;
 import java.util.Objects;
 
-/** Pencapaian menyimpan tanggal pertama ambang tercapai, termasuk setelah streak putus. */
 public abstract class Achievement implements Serializable {
     private static final long serialVersionUID = 1L;
 

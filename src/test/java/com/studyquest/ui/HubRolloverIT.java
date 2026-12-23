@@ -842,7 +842,6 @@ class HubRolloverIT {
             });
             assertEquals("1 tugas", fx(() -> ((Label) root.lookup("#stats-streak")).getText()));
 
-            // 1. Idle di S12 melewati tengah malam -> streak pecah & label refresh otomatis
             clock.set(day0.plusDays(1).atTime(0, 5));
             int writesBeforeS12 = repo.successfulSaves;
             fx(() -> {
@@ -856,7 +855,6 @@ class HubRolloverIT {
             assertEquals("0 tugas", fx(() -> ((Label) root.lookup("#stats-streak")).getText()));
             assertEquals(QuestStatus.ACTIVE, controller.getQuestById(daily.getId()).getStatus());
 
-            // 2. Idle di S11 melewati 3 hari (day0+4) -> weekly FAILED, XP turun 10, refresh otomatis
             fx(() -> {
                 router.show("S11");
                 root.applyCss();
@@ -876,7 +874,6 @@ class HubRolloverIT {
             assertEquals(QuestStatus.FAILED, controller.getQuestById(weekly.getId()).getStatus());
             assertEquals(10, controller.getState().getUser().getCharacter().getXp());
 
-            // 3. Idle di PROFILE melewati hari berikutnya -> daily yang diselesaikan kembali ACTIVE
             controller.completeQuest(daily.getId());
             fx(() -> {
                 router.show("PROFILE");

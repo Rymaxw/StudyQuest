@@ -6,7 +6,6 @@ import javafx.scene.image.Image;
 import javafx.scene.image.PixelWriter;
 import javafx.scene.image.WritableImage;
 
-/** Pembangkit sprite avatar fallback 16x16 berbasis pola ASCII ketika sprite sheet belum tersedia. */
 final class HubFallbackAvatarSprites {
     private static final int TRANSPARENT = 0x00000000;
     private static final int OUTLINE = 0xFF30251C;

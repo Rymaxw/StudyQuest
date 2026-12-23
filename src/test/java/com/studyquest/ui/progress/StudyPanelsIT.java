@@ -25,10 +25,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import com.studyquest.ui.Router;
 
-/**
- * Jalankan dengan mvn -Dtest=StudyPanelsIT test dalam proses JavaFX tersendiri.
- * ModuleOneUiTest menghentikan platform JavaFX setelah pengujiannya selesai.
- */
 class StudyPanelsIT {
     @TempDir Path folder;
 
@@ -54,7 +50,6 @@ class StudyPanelsIT {
             var stage = new Stage();
             stage.setScene(scene);
             var router = new Router(controller, stage, root);
-            // Pendaftaran di Router produksi milik Modul 1.
             router.backToHub();
 
             click(root, "object-S12");

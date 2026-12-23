@@ -16,9 +16,6 @@ import com.studyquest.system.EventType;
 import com.studyquest.system.GameEvent;
 import com.studyquest.system.GameEventListener;
 
-/**
- * Pengelola daftar quest, pemrosesan keterlambatan, pemberian reward, dan penerbit GameEvent.
- */
 public class QuestManager implements Serializable {
     private static final long serialVersionUID = 1L;
 
@@ -70,10 +67,6 @@ public class QuestManager implements Serializable {
         return true;
     }
 
-    /**
-     * Memperbarui hanya atribut yang boleh diedit pada entitas quest milik akun aktif
-     * tanpa mengganti objek tersimpan maupun menghapus riwayat status, penalti, atau reward battle.
-     */
     public Quest updateQuestFields(int questId, String title, String description, LocalDate deadline,
             Difficulty difficulty, MonsterType bossType, List<String> subTasks) {
         Quest existing = findById(questId);
@@ -194,9 +187,6 @@ public class QuestManager implements Serializable {
         return sorted;
     }
 
-    /**
-     * Memperbarui seluruh Daily Quest agar siap pada tanggal hari ini.
-     */
     public void refreshDailyQuests(LocalDate today) {
         Objects.requireNonNull(today, "Tanggal hari ini wajib diisi.");
         for (Quest quest : quests) {
@@ -206,20 +196,10 @@ public class QuestManager implements Serializable {
         }
     }
 
-    /**
-     * Menyelesaikan quest berdasarkan id, memberikan XP/gold ke karakter, dan mengirim event (TRD §7).
-     *
-     * @param id id quest yang diselesaikan
-     * @param character karakter penerima reward
-     * @return reward yang diterima karakter
-     */
     public Reward completeQuest(int id, Character character) {
         return completeQuest(id, character, LocalDate.now());
     }
 
-    /**
-     * Varian deterministik {@link #completeQuest(int, Character)} dengan tanggal uji.
-     */
     public Reward completeQuest(int id, Character character, LocalDate today) {
         Objects.requireNonNull(character, "Karakter wajib diisi.");
         Objects.requireNonNull(today, "Tanggal hari ini wajib diisi.");
@@ -248,20 +228,10 @@ public class QuestManager implements Serializable {
         return reward;
     }
 
-    /**
-     * Memeriksa apakah ada Daily rollover atau penalti overdue/failed yang belum diterapkan pada tanggal uji.
-     *
-     * @param today tanggal sesi saat ini
-     * @return true jika {@link #checkOverdue(Character, LocalDate)} perlu dijalankan
-     */
     public boolean hasPendingOverdue(LocalDate today) {
         return QuestOverdueSupport.hasPendingOverdue(quests, today);
     }
 
-    /**
-     * Mengembalikan alasan blokir hapus quest (khusus Boss Quest dengan reward battle tertunda/ambigu),
-     * atau null jika quest boleh dihapus.
-     */
     public static String getDeletionBlockedReason(Quest quest) {
         if (quest instanceof BossQuest boss) {
             if (boss.hasPendingBattleReward()) {
@@ -274,47 +244,22 @@ public class QuestManager implements Serializable {
         return null;
     }
 
-    /**
-     * Memeriksa quest yang melewati deadline, menerapkan penalti sekali, dan mengaktifkan ulang Daily (TRD §7).
-     * Aman dipanggil berulang kali tanpa menggandakan penalti.
-     *
-     * @param character karakter yang menerima penalti XP jika ada quest FAILED
-     * @return jumlah quest yang baru diproses penaltinya pada pemanggilan ini
-     */
     public int checkOverdue(Character character) {
         return checkOverdue(character, LocalDate.now());
     }
 
-    /**
-     * Varian deterministik {@link #checkOverdue(Character)} dengan tanggal uji.
-     */
     public int checkOverdue(Character character, LocalDate today) {
         return QuestOverdueSupport.checkOverdue(quests, character, today, this::fireEvent);
     }
 
-    /**
-     * Mencatat kemenangan battle pada Boss Quest dan menerbitkan event BOSS_DEFEATED (TRD §7).
-     *
-     * @param id id Boss Quest yang boss-nya dikalahkan
-     */
     public void recordBossDefeated(int id) {
         recordBossDefeated(id, (Reward) null, LocalDate.now());
     }
 
-    /**
-     * Varian deterministik {@link #recordBossDefeated(int)} dengan tanggal uji.
-     */
     public void recordBossDefeated(int id, LocalDate today) {
         recordBossDefeated(id, null, today);
     }
 
-    /**
-     * Mencatat kemenangan battle beserta payload reward tertunda dan menerbitkan event BOSS_DEFEATED tepat sekali.
-     *
-     * @param id id Boss Quest yang boss-nya dikalahkan
-     * @param pendingReward reward nyata hasil battle engine (boleh null untuk pemanggilan kompatibilitas lama)
-     * @param today tanggal kejadian
-     */
     public void recordBossDefeated(int id, Reward pendingReward, LocalDate today) {
         Objects.requireNonNull(today, "Tanggal kejadian wajib diisi.");
         Quest quest = findById(id);

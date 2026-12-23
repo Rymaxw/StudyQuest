@@ -8,7 +8,6 @@ import com.studyquest.character.Character;
 import com.studyquest.system.EventType;
 import com.studyquest.system.GameEvent;
 
-/** Helper stateless untuk evaluasi keterlambatan (overdue/failed) dan rollover Daily Quest. */
 final class QuestOverdueSupport {
     private QuestOverdueSupport() {
     }

@@ -3,10 +3,6 @@ package com.studyquest.quest;
 import java.time.LocalDate;
 import java.util.Objects;
 
-/**
- * Quest harian yang otomatis berdeadline hari ini, selesai maksimal sekali per hari,
- * aktif lagi keesokan harinya, dan jika terlewat hangus tanpa penalti (O-DAILY).
- */
 public class DailyQuest extends Quest {
     private static final long serialVersionUID = 1L;
 
@@ -33,12 +29,6 @@ public class DailyQuest extends Quest {
         return "Daily";
     }
 
-    /**
-     * Memperbarui status Daily Quest saat hari berganti.
-     * Jika hari sudah berganti dan quest belum diselesaikan hari ini, status kembali ACTIVE.
-     *
-     * @param today tanggal acuan saat ini
-     */
     public void refreshForDate(LocalDate today) {
         Objects.requireNonNull(today, "Tanggal hari ini wajib diisi.");
         if (today.isAfter(getDeadline())) {

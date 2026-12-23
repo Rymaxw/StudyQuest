@@ -3,7 +3,6 @@ package com.studyquest.battle;
 import java.util.Objects;
 import com.studyquest.quest.Reward;
 
-/** Hasil akhir pertarungan: kemenangan beserta reward, atau kekalahan tanpa reward. */
 public final class BattleResult {
     private final boolean won;
     private final Reward reward;

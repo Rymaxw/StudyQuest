@@ -416,7 +416,6 @@ class BossRouteIT {
                 assertSame(claimBtn, scene.getFocusOwner(),
                         "retrySaveVictory harus memulihkan fokus ke tombol klaim reward");
 
-                // Verifikasi langsung BattleSaveRetryHandler.claimReward hanya memanggil render 1 kali
                 AtomicInteger renderCount = new AtomicInteger();
                 AtomicInteger claimedFlag = new AtomicInteger();
                 BattleSaveRetryHandler handler = new BattleSaveRetryHandler(controller);

@@ -6,9 +6,6 @@ import java.time.temporal.ChronoUnit;
 import java.util.Objects;
 import com.studyquest.character.Character;
 
-/**
- * Kelas dasar abstrak untuk seluruh jenis quest (Template Method pada complete).
- */
 public abstract class Quest implements Serializable {
     private static final long serialVersionUID = 1L;
 
@@ -41,23 +38,10 @@ public abstract class Quest implements Serializable {
         validateAndSetDeadline(deadline);
     }
 
-    /**
-     * Menyelesaikan quest untuk karakter berdasarkan tanggal sistem saat ini (TRD §7).
-     *
-     * @param character karakter yang menyelesaikan quest
-     * @return reward yang dihasilkan setelah aturan keterlambatan diterapkan
-     */
     public final Reward complete(Character character) {
         return complete(character, LocalDate.now());
     }
 
-    /**
-     * Menyelesaikan quest untuk karakter pada tanggal tertentu (untuk pengujian deterministik).
-     *
-     * @param character karakter yang menyelesaikan quest
-     * @param today tanggal penyelesaian
-     * @return reward yang dihasilkan setelah aturan keterlambatan diterapkan
-     */
     public final Reward complete(Character character, LocalDate today) {
         Objects.requireNonNull(character, "Karakter wajib diisi.");
         Objects.requireNonNull(today, "Tanggal penyelesaian wajib diisi.");
@@ -68,18 +52,8 @@ public abstract class Quest implements Serializable {
         return reward;
     }
 
-    /**
-     * Menghitung reward dasar sesuai jenis dan kesulitan quest.
-     *
-     * @return reward penuh sebelum penalti keterlambatan
-     */
     public abstract Reward calculateReward();
 
-    /**
-     * Mengembalikan nama jenis quest (Daily, Weekly, atau Boss).
-     *
-     * @return jenis quest
-     */
     public abstract String getType();
 
     protected void validateBeforeComplete(LocalDate today) {

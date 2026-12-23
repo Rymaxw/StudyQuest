@@ -33,9 +33,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import com.studyquest.ui.Router;
 
-/**
- * Uji UI S06 & S10 untuk klaim reward tertunda sesudah restart dan pesan pemulihan data ambigu (Fix B).
- */
 class BossClaimIT {
     @TempDir Path folder;
 
@@ -66,7 +63,6 @@ class BossClaimIT {
         BossQuest legacyBoss = controller.createBossQuest("Boss Ambigu Lama", longDescription,
                 LocalDate.now().plusDays(5), Difficulty.EASY, MonsterType.GOBLIN, List.of("Sub 1"));
 
-        // Penuhi tas 20 slot lalu menangkan battle
         Inventory inv = controller.getState().getUser().getCharacter().getInventory();
         for (int i = 0; i < Inventory.INITIAL_CAPACITY; i++) {
             inv.addItem(new Consumable("f_" + i, "Filler " + i, 1, EffectType.HEAL_HP, 5));
@@ -79,12 +75,10 @@ class BossClaimIT {
         }
         Reward expectedReward = engine.getResult().getReward();
 
-        // Tandai boss kedua sebagai legacy ambigu (kalah, belum diklaim, tanpa payload)
         ((BossQuest) controller.getQuestById(legacyBoss.getId())).markBossDefeated();
         controller.saveNow();
         controller.logout();
 
-        // Login ulang pada controller baru
         GameController reopened = new GameController(repo);
         reopened.login("claimuser", "secret123");
 
@@ -96,7 +90,6 @@ class BossClaimIT {
             stage.setScene(scene);
             Router router = new Router(reopened, stage, root);
 
-            // S05: memilih Boss dengan reward tertunda atau ambigu menonaktifkan tombol Hapus dan memberi umpan balik jelas
             router.show("S05");
             root.applyCss();
             root.layout();
@@ -111,7 +104,6 @@ class BossClaimIT {
             assertTrue(deleteBtn.isDisabled(), "Tombol Hapus harus nonaktif untuk Boss dengan riwayat klaim ambigu");
             assertTrue(boardStatus.getText().contains("belum dapat dipastikan"));
 
-            // S06 untuk boss dengan reward tertunda: tombol klaim tampil, gagal saat tas penuh
             router.showQuestDetail(pendingBoss.getId());
             root.applyCss();
             root.layout();
@@ -123,7 +115,6 @@ class BossClaimIT {
             Label status = (Label) root.lookup("#quest-detail-status");
             assertTrue(status.getText().contains("Kosongkan 1 slot"));
 
-            // Kosongkan 1 slot lalu klaim langsung lewat controller dan refresh S06
             Inventory activeInv = reopened.getState().getUser().getCharacter().getInventory();
             activeInv.removeItem(activeInv.getItems().getFirst());
             Reward claimed = reopened.claimBossReward(pendingBoss.getId());
@@ -133,7 +124,6 @@ class BossClaimIT {
             root.layout();
             assertNull(root.lookup("#quest-detail-claim"), "Tombol klaim harus hilang sesudah diklaim");
 
-            // S06 untuk boss legacy ambigu dengan deskripsi panjang: scroll pane aktif, semua label utuh, tombol tetap terlihat
             router.showQuestDetail(legacyBoss.getId());
             root.applyCss();
             root.layout();

@@ -16,7 +16,6 @@ import javafx.scene.image.ImageView;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
-/** Penyusun tampilan pemilihan Boss Quest pada Gerbang Battle (S10). */
 final class BattleGateSelectionView {
     private static final int MAX_WEAKENING_PERCENT = (int) Math.round(Monster.MAX_WEAKENING * 100);
 

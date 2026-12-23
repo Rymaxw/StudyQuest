@@ -168,7 +168,6 @@ class BattleCloseFailureIT {
             assertSame(scene, fx(retryBtn1::getScene));
             assertFalse(fx(retryBtn1::isDisabled));
 
-            // Repeated save failure triggered purely via keyboard SPACE on focused #battle-retry-save
             Files.createDirectory(tmpBlocker);
             fx(() -> {
                 pressSpaceOnFocusOwner(scene);
@@ -187,7 +186,6 @@ class BattleCloseFailureIT {
             assertFalse(fx(retryBtn2::isDisabled));
             assertTrue(fx(() -> ((Button) root.lookup("#battle-again")).isDisabled()));
 
-            // Successful retry triggered purely via keyboard SPACE on focused #battle-retry-save
             fx(() -> {
                 pressSpaceOnFocusOwner(scene);
                 root.applyCss();
@@ -212,7 +210,6 @@ class BattleCloseFailureIT {
 
             verifyPersistedSurrenderAndRebattle(savesDir, "res2kbd", bossId);
 
-            // Continue via keyboard SPACE on the restored focus owner (#battle-again) to launch rebattle
             fx(() -> {
                 pressSpaceOnFocusOwner(scene);
                 root.applyCss();

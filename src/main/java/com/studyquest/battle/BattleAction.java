@@ -1,6 +1,5 @@
 package com.studyquest.battle;
 
-/** Aksi pemain pada gilirannya. Menyerah punya method terpisah di BattleEngine. */
 public enum BattleAction {
     ATTACK("Serang"),
     SKILL("Skill"),

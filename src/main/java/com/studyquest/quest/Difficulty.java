@@ -1,8 +1,5 @@
 package com.studyquest.quest;
 
-/**
- * Tingkat kesulitan quest beserta nilai reward dasar (PRD §8).
- */
 public enum Difficulty {
     EASY(20, 10),
     MEDIUM(40, 20),

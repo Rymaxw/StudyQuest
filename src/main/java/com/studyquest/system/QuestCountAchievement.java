@@ -1,6 +1,5 @@
 package com.studyquest.system;
 
-/** Jumlah quest akademik yang berhasil diselesaikan, termasuk yang terlambat. */
 public final class QuestCountAchievement extends Achievement {
     private static final long serialVersionUID = 1L;
 

@@ -9,7 +9,6 @@ import java.io.ObjectOutputStream;
 import java.util.HashMap;
 import java.util.Map;
 
-/** Hanya untuk uji sesi. Simpan salinan agar perubahan tanpa save tidak ikut termuat. */
 final class InMemoryDataRepository implements DataRepository {
     private final Map<String, byte[]> store = new HashMap<>();
 

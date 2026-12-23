@@ -21,7 +21,6 @@ Program Studi S1 Sains Data - Telkom University Purwokerto
 StudyQuest/
 ├── pom.xml
 ├── README.md
-├── Docs/                                   <-- PRD, TRD, AFD, DBD, BSD, IPD, dan Panduan Role per Modul
 └── src/
     ├── main/
     │   ├── java/

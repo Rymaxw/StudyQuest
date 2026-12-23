@@ -31,9 +31,6 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
-/**
- * Panel S06: Detail quest, daftar sub-tugas, indikator pelemahan boss, dan penyelesaian quest.
- */
 public final class QuestDetailPanel implements Panel {
     private final GameController controller;
     private final Router router;

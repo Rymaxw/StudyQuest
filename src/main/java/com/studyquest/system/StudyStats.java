@@ -8,7 +8,6 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 
-/** Riwayat belajar satu akun. Satuan streak adalah jumlah tugas tepat waktu. */
 public final class StudyStats implements Serializable {
     private static final long serialVersionUID = 1L;
     private static final int DAYS_PER_WEEK = 7;
@@ -21,10 +20,6 @@ public final class StudyStats implements Serializable {
     private int totalXpEarned;
     private final Map<LocalDate, Integer> dailyHistory = new HashMap<>();
 
-    /**
-     * Catat satu penyelesaian akademik. XP yang dicatat adalah reward quest yang diterima.
-     * Selesai telat tetap dihitung selesai. Pemutusan streak terjadi saat overdue.
-     */
     public void recordCompleted(LocalDate date, int xp, boolean onTime) {
         Objects.requireNonNull(date, "Tanggal selesai wajib diisi.");
         if (xp < 0) {
@@ -45,7 +40,6 @@ public final class StudyStats implements Serializable {
         totalXpEarned = newTotal;
     }
 
-    /** Catat XP bonus bersama simpanannya, tanpa mengubah statistik penyelesaian quest. */
     void recordBonusXp(int xp, LocalDate date, Runnable save) {
         if (xp <= 0) {
             save.run();
@@ -67,33 +61,28 @@ public final class StudyStats implements Serializable {
         }
     }
 
-    /** Putuskan rentetan saat Weekly atau Boss pertama kali melewati tenggat. */
     public void recordOverdue() {
         currentStreak = 0;
     }
 
-    /** Catat kegagalan tanpa memutus lagi rentetan baru atau mengurangi XP karakter. */
+    /** Streak sudah diputus saat overdue sehingga gagal tidak memutus streak baru. */
     public void recordFailed() {
         totalFailed = Math.incrementExact(totalFailed);
     }
 
-    /** Kemenangan battle terpisah dari penyelesaian tugas akademik. */
     public void recordBossDefeated() {
         bossesDefeated = Math.incrementExact(bossesDefeated);
     }
 
-    /** Proporsi 0 sampai 1 dari quest yang sudah berakhir. Quest aktif belum dinilai. */
     public double getCompletionRate() {
         long finished = (long) totalCompleted + totalFailed;
         return finished == 0 ? 0.0 : (double) totalCompleted / finished;
     }
 
-    /** Tujuh tanggal berurutan hingga hari ini, termasuk hari tanpa XP. */
     public Map<LocalDate, Integer> getWeeklySummary() {
         return getWeeklySummary(LocalDate.now());
     }
 
-    /** Tujuh tanggal berurutan hingga tanggal acuan yang diberikan, termasuk hari tanpa XP. */
     public Map<LocalDate, Integer> getWeeklySummary(LocalDate today) {
         Map<LocalDate, Integer> summary = new LinkedHashMap<>();
         for (int offset = DAYS_PER_WEEK - 1; offset >= 0; offset--) {

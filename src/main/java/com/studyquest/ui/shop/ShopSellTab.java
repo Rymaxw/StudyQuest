@@ -29,7 +29,6 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 import javafx.stage.Window;
 
-/** Tab Jual pada ShopPanel (S09). */
 final class ShopSellTab {
     record OwnedItemEntry(Item item, boolean equipped) {}
 

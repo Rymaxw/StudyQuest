@@ -18,7 +18,6 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
-/** Sub-komponen tampilan 3 slot equipment terpasang pada InventoryPanel (S08). */
 final class InventoryEquipmentSlotsView {
     private final Map<EquipSlot, SlotCard> slotCards = new EnumMap<>(EquipSlot.class);
     private final VBox root = new VBox(6);

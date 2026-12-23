@@ -3,7 +3,6 @@ package com.studyquest.item;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Pabrik stateless pembangkit katalog bawaan Shop (6 item BSD §9 + 47 equipment V7 R2). */
 final class ShopCatalogFactory {
     private static final double PHI = (1.0 + Math.sqrt(5.0)) / 2.0;
     private static final double BASE_WEAPON_PRICE = 100.0;

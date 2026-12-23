@@ -3,14 +3,7 @@ package com.studyquest.battle;
 import java.util.Objects;
 import com.studyquest.quest.Reward;
 
-/**
- * Kelas dasar monster pertarungan bos.
- *
- * <p>Stub fondasi Modul 1 (konstruktor, {@link #takeDamage(int)}, dan getter) dipertahankan.
- * AI, reward, dan pelemahan sub-tugas adalah tanggung jawab Modul 4.</p>
- */
 public abstract class Monster {
-    /** Pelemahan maksimum dari progres sub-tugas (O-WEAKEN). */
     public static final double MAX_WEAKENING = 0.4;
     private static final Reward NO_REWARD = new Reward(0, 0);
 
@@ -47,13 +40,6 @@ public abstract class Monster {
         hp = Math.max(0, hp - damage);
     }
 
-    /**
-     * Menerapkan pelemahan sub-tugas pada HP maksimum dan HP awal (O-WEAKEN).
-     * ATK tidak berubah dan monster tidak memiliki defense.
-     *
-     * @param progress progres sub-tugas 0 sampai 1
-     * @throws IllegalArgumentException jika progres di luar rentang atau bukan angka berhingga
-     */
     public final void applyWeakening(double progress) {
         if (!Double.isFinite(progress) || Double.compare(progress, 0.0) < 0
                 || Double.compare(progress, 1.0) > 0) {
@@ -64,28 +50,12 @@ public abstract class Monster {
         this.hp = this.maxHp;
     }
 
-    /**
-     * Memilih aksi giliran monster ini dan menaikkan penghitung giliran.
-     *
-     * @return true jika aksi khusus dipakai, false untuk serangan biasa
-     */
     public abstract boolean chooseAction();
 
-    /**
-     * Menghitung damage serangan biasa.
-     *
-     * @return damage nonnegatif
-     */
     public abstract int attack();
 
-    /**
-     * Menghitung damage aksi khusus; nol jika aksi khusus bukan serangan.
-     *
-     * @return damage nonnegatif
-     */
     public abstract int specialAbility();
 
-    /** Reward monster (XP, gold, satu item drop) sesuai TRD §7. */
     public final Reward getReward() {
         return reward;
     }
@@ -103,12 +73,10 @@ public abstract class Monster {
         this.level = level;
     }
 
-    /** Nama aksi yang dipilih pada giliran terakhir, untuk log pertarungan. */
     public final String getLastActionName() {
         return lastActionName;
     }
 
-    /** Jumlah giliran monster yang sudah dipilih. */
     public final int getTurnCount() {
         return monsterTurns;
     }
@@ -121,7 +89,6 @@ public abstract class Monster {
         this.lastActionName = Objects.requireNonNull(actionName);
     }
 
-    /** Regenerasi tidak melewati HP maksimum. */
     protected final void regenerate(int amount) {
         if (amount < 0) {
             throw new IllegalArgumentException("Regenerasi tidak boleh negatif.");

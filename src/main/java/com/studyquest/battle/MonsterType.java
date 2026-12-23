@@ -1,9 +1,5 @@
 package com.studyquest.battle;
 
-/**
- * Jenis monster beserta stat dasar PRD §8 dan reward monster sesuai acuan BSD §9.
- * Enum otomatis Serializable sehingga aman disimpan di BossQuest.
- */
 public enum MonsterType {
     SLIME("Slime", 60, 8, 30, 15),
     GOBLIN("Goblin", 100, 14, 60, 30),

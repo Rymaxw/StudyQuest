@@ -14,7 +14,6 @@ import com.studyquest.quest.QuestManager;
 import com.studyquest.quest.Reward;
 import com.studyquest.quest.WeeklyQuest;
 
-/** Delegasi internal GameController untuk transaksi CRUD, sub-tugas, penyelesaian, dan rollover Quest (Modul 2). */
 final class QuestFacadeService {
     @FunctionalInterface
     interface IoSaver {

@@ -18,7 +18,6 @@ import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.HBox;
 
-/** Helper presentasi bersama untuk InventoryPanel (S08) dan ShopPanel (S09). */
 public final class ItemPresentation {
     public static final String FILTER_ALL = "ALL";
     public static final String FILTER_CONSUMABLE = "CONSUMABLE";

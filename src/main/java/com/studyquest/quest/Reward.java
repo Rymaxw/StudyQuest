@@ -4,9 +4,6 @@ import java.io.Serializable;
 import java.util.Objects;
 import com.studyquest.item.Item;
 
-/**
- * Value object untuk hadiah quest atau boss (XP, gold, dan item bonus opsional).
- */
 public final class Reward implements Serializable {
     private static final long serialVersionUID = 1L;
 
@@ -27,39 +24,18 @@ public final class Reward implements Serializable {
         this.bonusItem = bonusItem;
     }
 
-    /**
-     * Mengembalikan jumlah XP pada reward ini.
-     *
-     * @return nilai XP nonnegatif
-     */
     public int getXp() {
         return xp;
     }
 
-    /**
-     * Mengembalikan jumlah gold pada reward ini.
-     *
-     * @return nilai gold nonnegatif
-     */
     public int getGold() {
         return gold;
     }
 
-    /**
-     * Mengembalikan item bonus pada reward ini, atau null jika tidak ada.
-     *
-     * @return item bonus atau null
-     */
     public Item getBonusItem() {
         return bonusItem;
     }
 
-    /**
-     * Mengalikan nilai XP dan gold dengan faktor tertentu (item bonus tetap dipertahankan).
-     *
-     * @param factor faktor pengali nonnegatif
-     * @return objek Reward baru hasil perkalian
-     */
     public Reward multiply(double factor) {
         if (Double.isNaN(factor) || Double.isInfinite(factor) || Double.compare(factor, 0.0) < 0) {
             throw new IllegalArgumentException("Faktor pengali reward tidak valid.");
@@ -74,12 +50,6 @@ public final class Reward implements Serializable {
         return new Reward(newXp, newGold, bonusItem);
     }
 
-    /**
-     * Menjumlahkan reward ini dengan reward lain.
-     *
-     * @param other reward lain yang akan ditambahkan
-     * @return objek Reward baru hasil penjumlahan
-     */
     public Reward plus(Reward other) {
         Objects.requireNonNull(other, "Reward tambahan wajib diisi.");
         if (this.bonusItem != null && other.bonusItem != null) {

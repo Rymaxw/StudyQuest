@@ -39,7 +39,6 @@ public abstract class Character implements Serializable {
         this.skills = List.of(Objects.requireNonNull(skill));
     }
 
-    /** Menghabiskan ambang XP berulang; setiap level memulihkan HP dan MP penuh. */
     public final boolean gainXP(int amount) {
         requireNonNegative(amount);
         long remainingXp = (long) xp + amount;
@@ -53,7 +52,6 @@ public abstract class Character implements Serializable {
         return leveledUp;
     }
 
-    /** Berikan XP dan pulihkan semua stat yang terpengaruh jika penyimpanan gagal. */
     public final void gainXP(int amount, Runnable save) {
         int previousLevel = level;
         int previousXp = xp;
@@ -77,7 +75,6 @@ public abstract class Character implements Serializable {
         }
     }
 
-    /** Penalti hanya mengurangi XP level berjalan; tidak menurunkan level. */
     public final void loseXP(int amount) {
         requireNonNegative(amount);
         xp = Math.max(0, xp - amount);
@@ -102,7 +99,6 @@ public abstract class Character implements Serializable {
         intelligence = Math.addExact(intelligence, intelligenceGrowth);
     }
 
-    /** HP mengubah kapasitas maksimum, lalu menjepit HP saat ini; tidak memulihkan HP. */
     public final void modifyStat(StatType type, int delta) {
         Objects.requireNonNull(type, "Jenis stat wajib diisi.");
         int currentValue = switch (type) {
@@ -125,30 +121,25 @@ public abstract class Character implements Serializable {
         }
     }
 
-    /** Damage nonnegatif; HP berhenti pada nol. */
     public final void takeDamage(int damage) {
         requireNonNegative(damage);
         hp = Math.max(0, hp - damage);
     }
 
-    /** Pemulihan berhenti pada maxHp tanpa overflow. */
     public final void heal(int amount) {
         requireNonNegative(amount);
         hp = (int) Math.min(maxHp, (long) hp + amount);
     }
 
-    /** Pemulihan berhenti pada maxMp tanpa overflow. */
     public final void restoreMp(int amount) {
         requireNonNegative(amount);
         mp = (int) Math.min(maxMp, (long) mp + amount);
     }
 
-    /** Pemulihan minimum setelah kalah atau menyerah, tanpa reward. */
     public final void setHpToOne() {
         hp = 1;
     }
 
-    /** Mengurangi HP target dan mengembalikan damage mentah; pecahan dibulatkan ke bawah. */
     public abstract int basicAttack(Monster target);
     public abstract String getClassName();
 
@@ -162,7 +153,6 @@ public abstract class Character implements Serializable {
         return roundedDamage;
     }
 
-    /** Indeks berbasis nol; aksi tidak valid tidak menghabiskan MP atau melukai target. */
     public final int useSkill(int index, Monster target) {
         Objects.requireNonNull(target, "Target wajib diisi.");
         if (index < 0 || index >= skills.size()) {
@@ -184,7 +174,6 @@ public abstract class Character implements Serializable {
     }
 
     public final String getName() { return name; }
-    /** Level karakter selalu minimal satu. */
     public final int getLevel() { return level; }
     public final int getXp() { return xp; }
     public final int getHp() { return hp; }
@@ -194,6 +183,5 @@ public abstract class Character implements Serializable {
     public final int getAttack() { return attack; }
     public final int getIntelligence() { return intelligence; }
     public final List<Skill> getSkills() { return skills; }
-    /** Inventory dimiliki satu karakter dan ikut diserialisasi bersama karakter. */
     public final Inventory getInventory() { return inventory; }
 }

@@ -6,9 +6,6 @@ import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Mengelola katalog toko, transaksi jual-beli, upgrade equipment, dan perluasan tas.
- */
 public class Shop implements Serializable {
     private static final long serialVersionUID = 1L;
     public static final double SELL_RATIO = 0.5;
@@ -24,10 +21,6 @@ public class Shop implements Serializable {
         loadDefaultCatalog();
     }
 
-    /**
-     * Mengisi ulang katalog bawaan BSD §9 (6 item awal persis) ditambah 47 equipment V7 R2 (total 53 item).
-     * Dipanggil juga saat GameState.rewire().
-     */
     public void loadDefaultCatalog() {
         if (this.catalog == null) {
             this.catalog = new ArrayList<>();
@@ -66,12 +59,6 @@ public class Shop implements Serializable {
         return null;
     }
 
-    /**
-     * Membeli item untuk karakter dengan validasi level, kapasitas tas, dan saldo gold secara atomik.
-     *
-     * @param item item yang dibeli
-     * @param character karakter pembeli
-     */
     public void buy(Item item, Character character) {
         if (item == null || character == null || character.getInventory() == null) {
             throw new IllegalArgumentException("Item dan karakter tidak boleh null.");
@@ -95,13 +82,6 @@ public class Shop implements Serializable {
         inv.addItem(purchased);
     }
 
-    /**
-     * Menjual item milik karakter (termasuk yang sedang terpasang) dengan harga 50% harga beli.
-     *
-     * @param item item yang dijual
-     * @param character karakter penjual
-     * @return gold yang diperoleh (0 jika item tidak dimiliki)
-     */
     public int sell(Item item, Character character) {
         if (item == null || character == null || character.getInventory() == null || isCatalogTemplate(item)) {
             return 0;
@@ -127,12 +107,6 @@ public class Shop implements Serializable {
         return earned;
     }
 
-    /**
-     * Menempa equipment milik karakter (+1 s/d +5) dan langsung memperbarui stat jika sedang terpasang.
-     *
-     * @param equipment equipment yang di-upgrade
-     * @param character karakter pemilik equipment
-     */
     public void upgradeEquipment(Equipment equipment, Character character) {
         if (equipment == null || character == null || character.getInventory() == null) {
             throw new IllegalArgumentException("Equipment dan karakter tidak boleh null.");
@@ -178,11 +152,6 @@ public class Shop implements Serializable {
         }
     }
 
-    /**
-     * Membeli perluasan tas (+1 slot seharga 100 gold, maksimal 25 slot).
-     *
-     * @param character karakter pembeli perluasan tas
-     */
     public void buyBagExpansion(Character character) {
         if (character == null || character.getInventory() == null) {
             throw new IllegalArgumentException("Karakter wajib memiliki inventory.");
@@ -196,12 +165,6 @@ public class Shop implements Serializable {
         inv.expandCapacity(BAG_EXPANSION_STEP);
     }
 
-    /**
-     * Menghitung harga jual item berdasarkan rasio jual toko (50% harga dasar).
-     *
-     * @param item item yang akan dijual
-     * @return harga jual dalam gold (0 jika item null)
-     */
     public int getSellPrice(Item item) {
         if (item == null) {
             return 0;

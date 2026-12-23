@@ -2,7 +2,6 @@ package com.studyquest.battle;
 
 import com.studyquest.quest.Reward;
 
-/** Slime: menyerang biasa dan meregenerasi 10% HP maksimum tiap dua giliran monster. */
 public final class Slime extends Monster {
     public static final int REGEN_EVERY_TURNS = 2;
     public static final double REGEN_FRACTION = 0.10;

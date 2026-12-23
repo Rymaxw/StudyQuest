@@ -19,7 +19,6 @@ public final class FileDataRepository implements DataRepository {
         this.directory = Objects.requireNonNull(directory);
     }
 
-    /** Tulis tmp, pertahankan cadangan valid, lalu ganti dat secara atomik bila didukung OS. */
     public synchronized void save(GameState state) throws IOException {
         Objects.requireNonNull(state);
         String username = state.getUser().getUsername();
@@ -58,7 +57,6 @@ public final class FileDataRepository implements DataRepository {
         }
     }
 
-    /** Coba dat lalu bak tanpa menulis apa pun; flag pemulihan digunakan UI setelah login valid. */
     public synchronized GameState load(String username) throws IOException {
         String normalizedUsername = User.normalizeUsername(username);
         try {

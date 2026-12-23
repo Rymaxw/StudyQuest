@@ -58,19 +58,16 @@ class BossQuestAndManagerTest {
         assertEquals(0, Double.compare(0.5, boss.getSubTaskProgress()));
         assertThrows(IllegalStateException.class, boss::markAcademicCompleted);
 
-        // Menang battle tidak mengubah academicDone dan tetap terpisah
         boss.markBossDefeated();
         assertTrue(boss.isBossDefeated());
         assertFalse(boss.isAcademicDone());
         assertEquals(QuestStatus.ACTIVE, boss.getStatus());
 
-        // Klaim kedua ditolak
         assertFalse(boss.isBattleRewardClaimed());
         boss.markBattleRewardClaimed();
         assertTrue(boss.isBattleRewardClaimed());
         assertThrows(IllegalStateException.class, boss::markBattleRewardClaimed);
 
-        // Semua sub-tugas dicentang -> akademik bisa diselesaikan
         boss.toggleSubTask(1);
         assertEquals(0, Double.compare(1.0, boss.getSubTaskProgress()));
         Reward academicReward = boss.complete(hero, BASE_DATE);
@@ -122,27 +119,25 @@ class BossQuestAndManagerTest {
         manager.addQuest(lateFourDays);
         manager.addQuest(missedDaily);
 
-        LocalDate checkDay = deadline.plusDays(2); // lateTwoDays: +2 hari, lateFourDays: +4 hari
+        LocalDate checkDay = deadline.plusDays(2);
         int firstRun = manager.checkOverdue(hero, checkDay);
         assertEquals(2, firstRun);
         assertEquals(QuestStatus.ACTIVE, lateTwoDays.getStatus());
         assertEquals(QuestStatus.FAILED, lateFourDays.getStatus());
         assertEquals(QuestStatus.ACTIVE, missedDaily.getStatus());
         assertEquals(checkDay, missedDaily.getDeadline());
-        assertEquals(15, hero.getXp()); // 25 - 10 penalti FAILED (hanya sekali)
+        assertEquals(15, hero.getXp());
 
         long overdueEvents = events.stream().filter(e -> e.getType() == EventType.QUEST_OVERDUE).count();
         long failedEvents = events.stream().filter(e -> e.getType() == EventType.QUEST_FAILED).count();
         assertEquals(2, overdueEvents);
         assertEquals(1, failedEvents);
 
-        // Panggilan kedua di hari yang sama tidak mengirim event atau mengurangi XP lagi
         int secondRun = manager.checkOverdue(hero, checkDay);
         assertEquals(0, secondRun);
         assertEquals(15, hero.getXp());
         assertEquals(3, events.size());
 
-        // loseXP pada karakter tidak boleh negatif
         hero.loseXP(100);
         assertEquals(0, hero.getXp());
     }
@@ -173,7 +168,6 @@ class BossQuestAndManagerTest {
         assertEquals(1, events.stream().filter(e -> e.getType() == EventType.QUEST_OVERDUE).count());
         assertEquals(0, stats.getCurrentStreak());
 
-        // Mengubah deadline atau menghapus quest tidak mengembalikan streak yang sudah pecah
         weekly.setDeadline(lateDay.plusDays(5));
         assertTrue(weekly.isOverduePenaltyApplied());
         assertTrue(manager.removeQuest(weekly.getId()));
@@ -200,7 +194,6 @@ class BossQuestAndManagerTest {
         manager.completeQuest(daily.getId(), hero, BASE_DATE);
         assertEquals(1, stats.getCurrentStreak());
 
-        // Terlewat di BASE_DATE + 1, cek pada BASE_DATE + 2 -> streak tetap 1, XP tidak berkurang
         int xpBefore = hero.getXp();
         LocalDate twoDaysLater = BASE_DATE.plusDays(2);
         manager.checkOverdue(hero, twoDaysLater);
@@ -209,7 +202,6 @@ class BossQuestAndManagerTest {
         assertEquals(QuestStatus.ACTIVE, daily.getStatus());
         assertEquals(twoDaysLater, daily.getDeadline());
 
-        // Selesaikan lagi di hari baru -> streak jadi 2
         manager.completeQuest(daily.getId(), hero, twoDaysLater);
         assertEquals(2, stats.getCurrentStreak());
 
@@ -245,7 +237,6 @@ class BossQuestAndManagerTest {
         assertEquals(20, dailyReward.getXp());
         assertEquals(1, controller.getStats().getCurrentStreak());
 
-        // Mulai battle memakai BossQuest -> pelemahan 40% dari HP dasar Slime (60 -> 36), ATK tetap 8
         BattleEngine engine = controller.startBossBattle(boss.getId());
         assertEquals(36, engine.getMonster().getMaxHp());
         assertEquals(8, engine.getMonster().getAttack());
@@ -262,7 +253,6 @@ class BossQuestAndManagerTest {
         assertTrue(((BossQuest) controller.getQuestById(boss.getId())).isBattleRewardClaimed());
         assertThrows(IllegalStateException.class, () -> controller.claimBossReward(boss.getId()));
 
-        // Logout lalu login ulang -> GameState.rewire() pasang listener ulang tanpa duplikasi
         controller.logout();
         GameController reopened = new GameController(new FileDataRepository(folder));
         reopened.login("nabil", "secret123");
@@ -289,19 +279,16 @@ class BossQuestAndManagerTest {
         QuestManager manager = new QuestManager();
         manager.addQuest(boss);
 
-        // Belum semua sub-tugas dicentang -> ditolak
         boss.toggleSubTask(0);
         assertThrows(IllegalStateException.class, () -> boss.markAcademicCompleted(deadline));
         assertEquals(QuestStatus.ACTIVE, boss.getStatus());
         assertFalse(boss.isAcademicDone());
         assertNull(boss.getCompletedAt());
 
-        // D+4 ditolak
         boss.toggleSubTask(1);
         assertThrows(IllegalStateException.class, () -> boss.markAcademicCompleted(deadline.plusDays(4)));
         assertEquals(QuestStatus.ACTIVE, boss.getStatus());
 
-        // D+3 diterima dan menyatukan COMPLETED + completedAt + academicDone tanpa mengubah status battle
         boss.markAcademicCompleted(deadline.plusDays(3));
         assertEquals(QuestStatus.COMPLETED, boss.getStatus());
         assertTrue(boss.isAcademicDone());
@@ -310,10 +297,8 @@ class BossQuestAndManagerTest {
         assertNull(boss.getPendingBattleReward());
         assertFalse(boss.isAcademicStateInconsistent());
 
-        // Pemanggilan ganda ditolak
         assertThrows(IllegalStateException.class, () -> boss.markAcademicCompleted(deadline.plusDays(3)));
 
-        // Pemindaian overdue D+5 tidak menghukum atau mengubah status menjadi FAILED
         int processed = manager.checkOverdue(hero, deadline.plusDays(5));
         assertEquals(0, processed);
         assertEquals(QuestStatus.COMPLETED, boss.getStatus());

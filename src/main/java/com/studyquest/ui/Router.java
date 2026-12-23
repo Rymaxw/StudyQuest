@@ -87,7 +87,6 @@ public final class Router {
         panels.put(screenId, Objects.requireNonNull(panel));
     }
 
-    /** Membuka detail quest S06 untuk ID quest tertentu dengan pemeriksaan sesi yang sama. */
     public void showQuestDetail(int questId) {
         String targetScreen = resolveAccessibleScreen("S06");
         if (!"S06".equals(targetScreen)) {
@@ -98,7 +97,6 @@ public final class Router {
         show("S06");
     }
 
-    /** Membuka battle S10 untuk ID BossQuest tertentu satu kali lalu kembali ke S06 bila selesai. */
     public void showBossBattle(int questId) {
         String targetScreen = resolveAccessibleScreen("S10");
         if (!"S10".equals(targetScreen)) {
@@ -113,7 +111,6 @@ public final class Router {
         show("S10");
     }
 
-    /** Menjaga sesi dan karakter; layar belum diintegrasikan menampilkan pemberitahuan jujur. */
     public void show(String screenId) {
         if (transitioning) {
             return;
@@ -159,7 +156,6 @@ public final class Router {
         }
     }
 
-    /** Sinkronkan tampilan S10 segera setelah surrender saat tutup jendela gagal disimpan. */
     public void syncBattleSurrenderSavePending(Runnable retryAction) {
         cancelMidnightRolloverTimer();
         hub.setActive(false);
@@ -170,7 +166,6 @@ public final class Router {
         }
     }
 
-    /** Lepaskan status simpan tertunda surrender setelah penyimpanan berhasil. */
     public void clearBattleSurrenderSavePending() {
         battlePanel.clearSurrenderSavePending();
     }
@@ -350,7 +345,6 @@ public final class Router {
         return screenId;
     }
 
-    /** Kembali mengaktifkan input markas setelah panel dilepas. */
     public void backToHub() {
         show("S04");
     }

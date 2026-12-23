@@ -5,7 +5,6 @@ import javafx.scene.layout.Pane;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Rectangle;
 
-/** Renderer fallback pixel art prosedural untuk lantai ruangan dan ikon objek Markas 2D saat aset belum tersedia. */
 final class HubFallbackArt {
     private HubFallbackArt() {
     }

@@ -24,7 +24,6 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
-/** Tab Layanan pada ShopPanel (S09): perluasan tas dan upgrade equipment. */
 final class ShopServicesTab {
     record OwnedEquipmentEntry(Equipment equipment, boolean equipped) {}
 

@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-/** Catatan teks pertukaran giliran untuk ditampilkan panel S10. */
 public final class BattleLog {
     private final List<String> entries = new ArrayList<>();
 

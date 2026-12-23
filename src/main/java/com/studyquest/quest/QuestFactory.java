@@ -6,26 +6,17 @@ import java.util.Locale;
 import java.util.Objects;
 import com.studyquest.battle.MonsterType;
 
-/**
- * Factory untuk membuat objek quest tanpa mengekspos kelas konkret ke lapisan UI.
- */
 public final class QuestFactory {
     private static final int DEFAULT_BOSS_DEADLINE_DAYS = 7;
 
     private QuestFactory() {
     }
 
-    /**
-     * Membuat quest sesuai jenis (Daily, Weekly, atau Boss) menggunakan tanggal sistem saat ini.
-     */
     public static Quest create(String type, String title, String description,
             LocalDate deadline, Difficulty difficulty, List<String> subTasks) {
         return create(type, title, description, deadline, difficulty, subTasks, LocalDate.now());
     }
 
-    /**
-     * Membuat quest sesuai jenis dengan tanggal pembuatan yang dapat ditentukan.
-     */
     public static Quest create(String type, String title, String description,
             LocalDate deadline, Difficulty difficulty, List<String> subTasks, LocalDate today) {
         Objects.requireNonNull(today, "Tanggal pembuatan quest wajib diisi.");
@@ -43,26 +34,17 @@ public final class QuestFactory {
         }
     }
 
-    /**
-     * Membuat Boss Quest dengan pilihan jenis monster eksplisit dan nilai awal standar.
-     */
     public static BossQuest createBoss(String title, MonsterType bossType) {
         LocalDate today = LocalDate.now();
         return createBoss(title, "", today.plusDays(DEFAULT_BOSS_DEADLINE_DAYS),
                 Difficulty.HARD, bossType, List.of("Selesaikan persiapan tugas besar"), today);
     }
 
-    /**
-     * Membuat Boss Quest lengkap dengan pilihan monster dan sub-tugas.
-     */
     public static BossQuest createBoss(String title, String description, LocalDate deadline,
             Difficulty difficulty, MonsterType bossType, List<String> subTasks) {
         return createBoss(title, description, deadline, difficulty, bossType, subTasks, LocalDate.now());
     }
 
-    /**
-     * Membuat Boss Quest lengkap dengan tanggal pembuatan deterministik.
-     */
     public static BossQuest createBoss(String title, String description, LocalDate deadline,
             Difficulty difficulty, MonsterType bossType, List<String> subTasks, LocalDate today) {
         Objects.requireNonNull(today, "Tanggal pembuatan quest wajib diisi.");

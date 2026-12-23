@@ -5,9 +5,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 
-/**
- * Quest mingguan bertahap dengan minimal satu sub-tugas dan pengali reward 2,5x.
- */
 public class WeeklyQuest extends Quest {
     private static final long serialVersionUID = 1L;
 

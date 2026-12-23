@@ -126,7 +126,6 @@ class StudyProgressTest {
     void legacySaveInitializesShopStatsAndEightAchievements() throws Exception {
         var repository = new FileDataRepository(directory);
         var legacy = new GameState(new User("legacy", "fixture"));
-        // Modul 1 saves only the user. Missing fields deserialize as null.
         for (String fieldName : new String[] {"shop", "stats", "tracker"}) {
             var field = GameState.class.getDeclaredField(fieldName);
             field.setAccessible(true);

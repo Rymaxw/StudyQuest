@@ -12,7 +12,6 @@ import javafx.scene.layout.VBox;
 import javafx.stage.Screen;
 import javafx.stage.Window;
 
-/** Helper viewport, ukuran dialog, dan auto-scroll fokus untuk QuestFormDialog (S07). */
 final class QuestDialogViewport {
     static final double MAX_DIALOG_HEIGHT_CAP = 640;
     private static final double SCREEN_HEIGHT_MARGIN = 80;

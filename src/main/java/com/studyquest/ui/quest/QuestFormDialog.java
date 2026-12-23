@@ -32,9 +32,6 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 import javafx.stage.Window;
 
-/**
- * Dialog S07: Formulir untuk menambah atau mengubah quest.
- */
 public final class QuestFormDialog {
     private static final double DIALOG_CONTENT_WIDTH = 460;
 

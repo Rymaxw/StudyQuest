@@ -8,7 +8,6 @@ import com.studyquest.quest.Quest;
 import com.studyquest.quest.QuestStatus;
 import com.studyquest.quest.Reward;
 
-/** Presenter murni (bebas JavaFX) untuk ringkasan reward dan status boss pada QuestDetailPanel (S06). */
 final class QuestDetailPresenter {
     private static final int MAX_WEAKENING_PERCENT = (int) Math.round(Monster.MAX_WEAKENING * 100);
 
