@@ -16,7 +16,6 @@ public final class Archer extends Character {
         super(name, INITIAL_HP, INITIAL_ATK, INITIAL_INT, INITIAL_MP, new PiercingShot());
         this.random = Objects.requireNonNull(random);
     }
-    /** Peluang critical 25%, damage critical dua kali ATK. */
     public int basicAttack(Monster target) {
         Objects.requireNonNull(target, "Target wajib diisi.");
         boolean critical = Double.compare(random.nextDouble(), critChance) < 0;

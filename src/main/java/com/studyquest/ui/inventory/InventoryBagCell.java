@@ -11,7 +11,6 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
-/** Cell daftar item isi tas pada InventoryPanel (S08). */
 final class InventoryBagCell extends ListCell<Item> {
     private final ImageView iconView = ItemPresentation.createListIconView();
     private final Label nameLabel = new Label();

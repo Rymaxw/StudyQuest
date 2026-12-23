@@ -16,7 +16,6 @@ import javafx.scene.image.ImageView;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 
-/** Penyusun tampilan hasil menang atau kalah pada Gerbang Battle (S10). */
 final class BattleOutcomeView {
     record BuiltOutcome(List<Node> nodes, Button retrySaveButton) {}
 

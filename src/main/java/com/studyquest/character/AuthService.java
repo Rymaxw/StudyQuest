@@ -25,7 +25,6 @@ public final class AuthService {
         this.repository = Objects.requireNonNull(repository);
     }
 
-    /** Membuat akun huruf kecil dan menyimpannya sebelum mengembalikan sesi tanpa karakter. */
     public GameState register(String username, String password) {
         String normalizedUsername = User.normalizeUsername(username);
         if (password == null || password.length() < 6) {
@@ -43,7 +42,7 @@ public final class AuthService {
         return state;
     }
 
-    /** Kredensial salah memakai pesan umum; kegagalan muat bukan pendaftaran akun baru. */
+    /** Pakai pesan error umum untuk kredensial salah agar keberadaan akun tidak bocor. */
     public GameState login(String username, String password) {
         String normalizedUsername;
         try {

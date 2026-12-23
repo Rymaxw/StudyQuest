@@ -6,16 +6,8 @@ import com.studyquest.character.Character;
 import com.studyquest.item.Item;
 import com.studyquest.quest.Reward;
 
-/**
- * Mesin pertarungan bergiliran Modul 4.
- *
- * <p>Alur satu putaran: aksi pemain, aksi monster, lalu pemulihan MP. Aksi yang tidak valid
- * dilempar sebagai exception sebelum state berubah sehingga giliran tidak maju.</p>
- */
 public final class BattleEngine {
-    /** Pemulihan MP pada akhir setiap giliran pemain. */
     public static final int MP_REGEN_PER_TURN = 5;
-    /** Bagian damage monster yang dipotong aksi Defend. */
     public static final double DEFEND_DAMAGE_REDUCTION = 0.5;
 
     private Character player;
@@ -25,12 +17,6 @@ public final class BattleEngine {
     private BattleResult result;
     private boolean defending;
 
-    /**
-     * Memulai pertarungan baru; pelemahan monster sudah diterapkan sebelum method ini.
-     *
-     * @param player karakter pemain dengan HP di atas nol
-     * @param monster monster lawan dengan HP di atas nol
-     */
     public void start(Character player, Monster monster) {
         Objects.requireNonNull(player, "Karakter wajib diisi.");
         Objects.requireNonNull(monster, "Monster wajib diisi.");
@@ -49,14 +35,6 @@ public final class BattleEngine {
         log.add("Pertarungan dimulai: " + player.getName() + " melawan " + monster.getName() + ".");
     }
 
-    /**
-     * Menjalankan satu aksi pemain yang valid lalu giliran monster.
-     *
-     * @param action aksi pemain
-     * @param param indeks skill atau indeks item di inventory; diabaikan untuk Attack/Defend
-     * @throws IllegalStateException jika bukan giliran pemain atau aksi tidak valid
-     * @throws IllegalArgumentException jika indeks skill/item di luar jangkauan
-     */
     public void playerAction(BattleAction action, int param) {
         requirePlayerTurn();
         Objects.requireNonNull(action, "Aksi wajib diisi.");
@@ -91,11 +69,6 @@ public final class BattleEngine {
         this.state = BattleState.PLAYER_TURN;
     }
 
-    /**
-     * Menyerah: karakter langsung kalah dengan HP 1 dan tanpa reward.
-     *
-     * @throws IllegalStateException jika tidak ada pertarungan yang sedang berjalan
-     */
     public void surrender() {
         if (state == null || state.isFinished()) {
             throw new IllegalStateException("Tidak ada pertarungan yang bisa diserahkan.");
@@ -103,19 +76,14 @@ public final class BattleEngine {
         finishLoss(true);
     }
 
-    /** Status giliran saat ini, atau null sebelum {@link #start(Character, Monster)}. */
     public BattleState getState() { return state; }
 
-    /** Hasil akhir pertarungan, atau null selama pertarungan berjalan. */
     public BattleResult getResult() { return result; }
 
-    /** Log pertukaran giliran untuk panel S10. */
     public BattleLog getLog() { return log; }
 
-    /** Karakter yang bertarung pada sesi ini. */
     public Character getPlayer() { return player; }
 
-    /** Monster lawan pada sesi ini. */
     public Monster getMonster() { return monster; }
 
     private void useItem(int param) {

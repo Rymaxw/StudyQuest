@@ -13,9 +13,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-/**
- * Penyimpanan item, saldo gold, dan equipment aktif milik satu karakter.
- */
 public final class Inventory implements Serializable {
     private static final long serialVersionUID = 1L;
     public static final int INITIAL_CAPACITY = 20;
@@ -41,12 +38,6 @@ public final class Inventory implements Serializable {
         this.capacity = capacity;
     }
 
-    /**
-     * Menambahkan objek item ke tas (1 objek = 1 slot).
-     *
-     * @param item item yang ditambahkan
-     * @throws InventoryFullException jika jumlah item sudah mencapai kapasitas tas
-     */
     public void addItem(Item item) {
         Objects.requireNonNull(item, "Item wajib diisi.");
         if (isFull()) {
@@ -69,13 +60,6 @@ public final class Inventory implements Serializable {
         return item != null && containsExactReference(item);
     }
 
-    /**
-     * Memakai item dari tas pada karakter target (consumable dihapus setelah dipakai; equipment dipasang).
-     *
-     * @param item item di dalam tas
-     * @param character karakter pemakai
-     * @return true jika pemakaian berhasil
-     */
     public boolean useItem(Item item, Character character) {
         Objects.requireNonNull(character, "Karakter wajib diisi.");
         if (item == null || !containsExactReference(item)) {
@@ -101,13 +85,6 @@ public final class Inventory implements Serializable {
         return false;
     }
 
-    /**
-     * Memasang equipment milik tas ke slot yang sesuai dan mengembalikan equipment lama ke tas (BSD §4.5).
-     * Item yang sedang terpasang tidak berada di daftar {@code items}.
-     *
-     * @param equipment equipment yang akan dipasang
-     * @param character karakter pemilik
-     */
     public void equip(Equipment equipment, Character character) {
         Objects.requireNonNull(equipment, "Equipment wajib diisi.");
         Objects.requireNonNull(character, "Karakter wajib diisi.");
@@ -151,12 +128,6 @@ public final class Inventory implements Serializable {
         this.equipped.put(equipment.getSlot(), equipment);
     }
 
-    /**
-     * Melepas equipment dari slot dan mengembalikannya ke tas.
-     *
-     * @param slot slot equipment yang dilepas
-     * @param character karakter pemilik
-     */
     public void unequip(EquipSlot slot, Character character) {
         Objects.requireNonNull(slot, "Slot equipment wajib diisi.");
         Objects.requireNonNull(character, "Karakter wajib diisi.");
@@ -209,22 +180,11 @@ public final class Inventory implements Serializable {
         return List.copyOf(filtered);
     }
 
-    /**
-     * Menambahkan gold nonnegatif ke saldo.
-     *
-     * @param amount jumlah gold yang ditambahkan
-     */
     public void addGold(int amount) {
         requireNonNegative(amount);
         this.gold = Math.addExact(this.gold, amount);
     }
 
-    /**
-     * Mengurangi saldo gold jika mencukupi; menolak tanpa perubahan jika kurang.
-     *
-     * @param amount jumlah gold yang dibelanjakan
-     * @throws InsufficientGoldException jika saldo lebih kecil dari kebutuhan
-     */
     public void spendGold(int amount) {
         requireNonNegative(amount);
         if (amount > this.gold) {
@@ -233,11 +193,6 @@ public final class Inventory implements Serializable {
         this.gold -= amount;
     }
 
-    /**
-     * Memperluas kapasitas tas dengan jumlah positif, maksimal 25 slot.
-     *
-     * @param amount tambahan slot tas
-     */
     public void expandCapacity(int amount) {
         if (amount <= 0 || (long) this.capacity + amount > MAX_CAPACITY) {
             throw new IllegalArgumentException("Kapasitas tas maksimal " + MAX_CAPACITY + " slot.");
@@ -253,11 +208,6 @@ public final class Inventory implements Serializable {
         return this.capacity;
     }
 
-    /**
-     * Memeriksa apakah jumlah item di tas sudah mencapai kapasitas maksimal saat ini.
-     *
-     * @return true jika tas penuh
-     */
     public boolean isFull() {
         return this.items.size() >= this.capacity;
     }

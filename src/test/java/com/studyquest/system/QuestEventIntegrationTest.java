@@ -10,7 +10,6 @@ import java.time.LocalDate;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 
-/** Memakai reward asli Modul 2. Peran penerbit event disimulasikan sampai QuestManager tersedia. */
 class QuestEventIntegrationTest {
     @Test
     void lateWeeklyUsesAdjustedRewardAndDoesNotResetANewerStreak() {

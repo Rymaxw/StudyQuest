@@ -4,7 +4,6 @@ import java.util.Objects;
 import java.util.Random;
 import com.studyquest.quest.Reward;
 
-/** Goblin: serangan biasa dengan peluang critical yang bisa diatur lewat {@link Random}. */
 public final class Goblin extends Monster {
     public static final double CRITICAL_CHANCE = 0.25;
     public static final double CRITICAL_MULTIPLIER = 2.0;
@@ -19,9 +18,6 @@ public final class Goblin extends Monster {
         this(maxHp, attack, new Random(), reward);
     }
 
-    /**
-     * @param random sumber acak; test dapat memasang implementasi tetap
-     */
     public Goblin(int maxHp, int attack, Random random) {
         this(maxHp, attack, random, new Reward(0, 0));
     }

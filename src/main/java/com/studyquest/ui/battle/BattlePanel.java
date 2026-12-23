@@ -29,7 +29,6 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
-/** Panel S10: Gerbang Battle, arena pertarungan bergiliran, dan klaim reward boss. */
 public final class BattlePanel implements Panel {
     private final GameController controller;
     private final Router router;

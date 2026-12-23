@@ -25,9 +25,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import com.studyquest.ui.Router;
 
-/**
- * Uji UI S05/S07 untuk edit quest tanpa mutasi entitas sebelum simpan dan persistensi setelah login ulang (Fix D).
- */
 class QuestEditIT {
     @TempDir Path folder;
 
@@ -53,7 +50,6 @@ class QuestEditIT {
                 Difficulty.MEDIUM, MonsterType.SLIME, List.of("Sub 1", "Sub 2"));
         controller.toggleSubTask(boss.getId(), 0);
 
-        // Edit tidak valid tidak memutasi entitas aktif sama sekali
         assertThrows(IllegalArgumentException.class, () -> controller.updateQuest(
                 boss.getId(), "Judul Gagal", "Desc baru", today.minusDays(2),
                 Difficulty.HARD, MonsterType.GOBLIN, List.of("Sub Baru")));
@@ -64,7 +60,6 @@ class QuestEditIT {
         assertEquals(List.of("Sub 1", "Sub 2"), stillOriginal.getSubTasks());
         assertEquals(List.of(true, false), stillOriginal.getDoneFlags());
 
-        // Edit valid memperbarui papan S05 dan bertahan sesudah logout/login
         controller.updateQuest(boss.getId(), "Judul Baru", "Deskripsi Baru", today.plusDays(6),
                 Difficulty.HARD, MonsterType.GOBLIN, List.of("Sub 2", "Sub 1"));
 

@@ -11,7 +11,6 @@ import com.studyquest.character.User;
 import com.studyquest.item.Shop;
 import com.studyquest.quest.QuestManager;
 
-/** Data satu akun. Tracker dan tampilan membaca objek statistik yang sama. */
 public final class GameState implements Serializable {
     private static final long serialVersionUID = 1L;
     private final User user;
@@ -61,13 +60,10 @@ public final class GameState implements Serializable {
         this.questManager = next;
     }
 
-    /**
-     * Pulihkan katalog transient dan listener setelah muat. Aman dipanggil oleh repository dan saat login.
-     */
     public void rewire() {
         Objects.requireNonNull(user, "Akun tidak ada dalam data simpan.");
         if (shop == null && stats == null && tracker == null) {
-            // Format awal Modul 1 hanya menyimpan user, karakter, dan inventory.
+            // Simpanan format lama hanya menyimpan user, karakter, dan inventaris.
             initializeProgress();
             return;
         }
@@ -81,10 +77,6 @@ public final class GameState implements Serializable {
         questManager.addListener(tracker);
     }
 
-    /**
-     * Membuat salinan mendalam kandidat state akun yang sudah di-rewire satu kali
-     * agar perubahan hanya dipublikasikan ke sesi setelah penyimpanan berhasil.
-     */
     GameState deepCopy() {
         try {
             ByteArrayOutputStream buffer = new ByteArrayOutputStream();

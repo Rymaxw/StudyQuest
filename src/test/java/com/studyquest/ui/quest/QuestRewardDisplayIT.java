@@ -37,9 +37,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import com.studyquest.ui.Router;
 
-/**
- * Uji tampilan riwayat reward di S06 sesuai status dan tanggal penyelesaian (Fix G).
- */
 class QuestRewardDisplayIT {
     private static final ZoneId ZONE = ZoneId.of("Asia/Jakarta");
 
@@ -64,23 +61,19 @@ class QuestRewardDisplayIT {
         controller.register("rewardui", "secret123");
         controller.createCharacter("Warrior", "Display");
 
-        // 1. Weekly EASY selesai tepat waktu pada deadline (50 XP, 25 gold)
         WeeklyQuest onTimeWeekly = (WeeklyQuest) controller.createQuest("Weekly", "Tepat Waktu", "",
                 base, Difficulty.EASY, List.of("S1"));
         controller.toggleSubTask(onTimeWeekly.getId(), 0);
         controller.completeQuest(onTimeWeekly.getId());
 
-        // 2. Weekly EASY selesai telat 1 hari (25 XP, 13 gold)
         WeeklyQuest late1Weekly = (WeeklyQuest) controller.createQuest("Weekly", "Telat 1 Hari", "",
                 base, Difficulty.EASY, List.of("S1"));
         controller.toggleSubTask(late1Weekly.getId(), 0);
 
-        // 3. Weekly EASY selesai telat 3 hari (25 XP, 13 gold)
         WeeklyQuest late3Weekly = (WeeklyQuest) controller.createQuest("Weekly", "Telat 3 Hari", "",
                 base, Difficulty.EASY, List.of("S1"));
         controller.toggleSubTask(late3Weekly.getId(), 0);
 
-        // 4. Boss EASY yang gagal akademik di D+4 tetapi boss kalah dan punya reward battle tertunda
         BossQuest failedBossWithPending = controller.createBossQuest("Boss Gagal Akademik", "",
                 base, Difficulty.EASY, MonsterType.SLIME, List.of("S1"));
         BattleEngine engine = controller.startBossBattle(failedBossWithPending.getId());
@@ -88,24 +81,19 @@ class QuestRewardDisplayIT {
             controller.battleAction(BattleAction.ATTACK, 0);
         }
 
-        // 5. Daily EASY
         DailyQuest daily = (DailyQuest) controller.createQuest("Daily", "Daily Uji", "",
                 null, Difficulty.EASY, null);
 
-        // Selesaikan telat 1 hari pada D+1
         clock.set(base.plusDays(1).atTime(9, 0));
         controller.completeQuest(late1Weekly.getId());
 
-        // Selesaikan telat 3 hari pada D+3
         clock.set(base.plusDays(3).atTime(9, 0));
         controller.completeQuest(late3Weekly.getId());
 
-        // Maju ke D+5 (> D+4): proses rollover sekali, selesaikan daily hari ini
         clock.set(base.plusDays(5).atTime(9, 0));
         controller.processOverdue();
         controller.completeQuest(daily.getId());
 
-        // Restart akun dan verifikasi S06 tidak menulis ulang saat hanya menampilkan
         controller.logout();
         GameController reopened = new GameController(repo, clock);
         reopened.login("rewardui", "secret123");
@@ -119,7 +107,6 @@ class QuestRewardDisplayIT {
             stage.setScene(scene);
             Router router = new Router(reopened, stage, root);
 
-            // Tepat waktu dibuka pada D+5 tetap menampilkan penuh (50 XP, 25 gold), bukan potongan telat
             router.showQuestDetail(onTimeWeekly.getId());
             root.applyCss();
             root.layout();
@@ -128,7 +115,6 @@ class QuestRewardDisplayIT {
                     "Tepat waktu harus menampilkan nominal penuh: " + onTimeText);
             assertFalse(((Label) root.lookup("#quest-detail-meta")).getText().contains("Telat"));
 
-            // Telat 1 hari tetap menampilkan potongan 50% (25 XP, 13 gold)
             router.showQuestDetail(late1Weekly.getId());
             root.applyCss();
             root.layout();
@@ -136,7 +122,6 @@ class QuestRewardDisplayIT {
             assertTrue(late1Text.contains("25 XP") && late1Text.contains("50%"),
                     "Telat 1 hari harus menampilkan 50%: " + late1Text);
 
-            // Telat 3 hari tetap menampilkan potongan 50% (25 XP, 13 gold)
             router.showQuestDetail(late3Weekly.getId());
             root.applyCss();
             root.layout();
@@ -144,7 +129,6 @@ class QuestRewardDisplayIT {
             assertTrue(late3Text.contains("25 XP") && late3Text.contains("50%"),
                     "Telat 3 hari harus menampilkan 50%: " + late3Text);
 
-            // FAILED menampilkan tanpa reward akademik, tetapi klaim reward battle tertunda tetap tersedia
             router.showQuestDetail(failedBossWithPending.getId());
             root.applyCss();
             root.layout();
@@ -154,7 +138,6 @@ class QuestRewardDisplayIT {
             Button claimBtn = (Button) root.lookup("#quest-detail-claim");
             assertNotNull(claimBtn, "Klaim reward battle yang sah harus tetap tersedia walau akademik FAILED");
 
-            // Daily selesai hari ini menampilkan nominal penuh (20 XP, 10 gold)
             router.showQuestDetail(daily.getId());
             root.applyCss();
             root.layout();

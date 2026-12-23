@@ -9,7 +9,6 @@ import com.studyquest.system.GameController;
 import com.studyquest.ui.common.RewardSummary;
 import javafx.scene.control.Button;
 
-/** Pengelola status simpan tertunda, retry-save, dan klaim reward pada BattlePanel (S10). */
 final class BattleSaveRetryHandler {
     private final GameController controller;
     private Runnable surrenderRetryAction;

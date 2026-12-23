@@ -20,7 +20,6 @@ import javafx.scene.layout.Pane;
 import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 
-/** Pengendali input keyboard, anti-repeat Enter, gerak 4-arah, kedekatan objek, dan klik sprite untuk HubView. */
 final class HubInputController {
     private static final double SPEED = 190;
     private static final double INTERACTION_RADIUS = 140;

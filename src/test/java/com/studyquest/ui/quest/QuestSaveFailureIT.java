@@ -27,9 +27,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import com.studyquest.ui.Router;
 
-/**
- * Uji UI S06 saat gagal simpan toggle sub-tugas: pesan error tetap terlihat dan checkbox kembali ke keadaan awal (Fix E).
- */
 class QuestSaveFailureIT {
     @TempDir Path folder;
 
@@ -73,13 +70,11 @@ class QuestSaveFailureIT {
             root.applyCss();
             root.layout();
 
-            // Pesan gagal simpan harus tetap tampil (tidak terhapus oleh refresh) dan checkbox kembali tidak tercentang
             Label status = (Label) root.lookup("#quest-detail-status");
             assertFalse(status.getText().isBlank(), "Pesan kesalahan gagal simpan harus terlihat di S06");
             CheckBox sub0AfterFail = (CheckBox) root.lookup("#quest-subtask-0");
             assertFalse(sub0AfterFail.isSelected(), "Checkbox harus kembali ke posisi awal sesudah gagal simpan");
 
-            // Coba klik lagi sekarang berhasil
             sub0AfterFail.fire();
             root.applyCss();
             root.layout();

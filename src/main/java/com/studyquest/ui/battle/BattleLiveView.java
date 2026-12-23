@@ -29,7 +29,6 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
-/** Penyusun tampilan HUD, log, dan kartu aksi live battle pada BattlePanel (S10). */
 final class BattleLiveView {
     record LiveCallbacks(
             Consumer<String> onAttack,

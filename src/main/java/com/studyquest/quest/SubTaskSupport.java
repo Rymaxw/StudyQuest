@@ -7,7 +7,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/** Helper stateless bersama untuk pengelolaan sub-tugas pada WeeklyQuest dan BossQuest. */
 final class SubTaskSupport {
     private SubTaskSupport() {
     }

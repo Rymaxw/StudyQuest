@@ -37,9 +37,6 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
-/**
- * Panel S05: Daftar quest, filter jenis/status, urutkan deadline, dan aksi CRUD.
- */
 public final class QuestBoardPanel implements Panel {
     private static final double BANNER_COL_WIDTH = 116;
     private static final double TITLE_COL_MIN_WIDTH = 320;

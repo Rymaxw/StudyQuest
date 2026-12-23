@@ -27,10 +27,6 @@ import com.studyquest.quest.Reward;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/**
- * Uji persistensi dua transaksi terpisah untuk kemenangan battle dan klaim reward (Fix B),
- * termasuk restart, tas penuh, kegagalan simpan terpisah, single-write trap, dan data lama ambigu.
- */
 class BossRewardPersistenceTest {
     @TempDir Path folder;
 
@@ -53,14 +49,12 @@ class BossRewardPersistenceTest {
         fightToWin(controller, engine);
         Reward wonReward = engine.getResult().getReward();
 
-        // Tas penuh -> ditolak tanpa mengubah apa pun
         assertThrows(InventoryFullException.class, () -> controller.claimBossReward(boss.getId()));
         BossQuest afterReject = (BossQuest) controller.getQuestById(boss.getId());
         assertTrue(afterReject.isBossDefeated());
         assertFalse(afterReject.isBattleRewardClaimed());
         assertEquals(wonReward, afterReject.getPendingBattleReward());
 
-        // Kosongkan 1 slot, keluar aplikasi, lalu login lagi
         Inventory activeInv = controller.getState().getUser().getCharacter().getInventory();
         activeInv.removeItem(activeInv.getItems().getFirst());
         controller.logout();
@@ -73,13 +67,11 @@ class BossRewardPersistenceTest {
         assertTrue(reloadedBoss.hasPendingBattleReward());
         assertEquals(wonReward, reloadedBoss.getPendingBattleReward());
 
-        // Pasang perangkap: klaim harus tepat 1 kali tulis ke disk
         repo.armSingleWriteTrap();
         Reward claimed = reopened.claimBossReward(boss.getId());
         assertEquals(wonReward, claimed);
         assertEquals(1, repo.disarmAndGetWrites());
 
-        // Verifikasi disk memuat seluruh hasil sekaligus dan klik kedua ditolak
         GameState onDisk = repo.load("nabil");
         BossQuest diskBoss = (BossQuest) onDisk.getQuestManager().findById(boss.getId());
         assertTrue(diskBoss.isBossDefeated());
@@ -105,14 +97,12 @@ class BossRewardPersistenceTest {
         controller.register("payouts", "secret123");
         controller.createCharacter("Warrior", "PayoutHero");
 
-        // Bekali senjata Lv1 khusus tes agar Warrior tetap Lv1 saat mengalahkan Goblin dan Dragon Lv1 secara deterministik
         Character hero = controller.getState().getUser().getCharacter();
         Equipment testBlade = new Equipment("test_lv1_blade", "Pedang Uji", "Senjata uji deterministik", 10,
                 Rarity.COMMON, 1, EquipSlot.WEAPON, 0, 80, 0);
         hero.getInventory().addItem(testBlade);
         hero.getInventory().equip(testBlade, hero);
 
-        // 1. Goblin Lv1 (tetap 60 XP / 30 Gold / goblin_fang, independen dari output engine)
         BossQuest goblinBoss = controller.createBossQuest("Boss Goblin", "",
                 LocalDate.now().plusDays(5), Difficulty.MEDIUM, MonsterType.GOBLIN, List.of("Sub 1"));
         controller.toggleSubTask(goblinBoss.getId(), 0);
@@ -123,14 +113,12 @@ class BossRewardPersistenceTest {
         fightToWin(controller, goblinEngine);
         assertEquals(BattleState.WON, goblinEngine.getState());
 
-        // Tas penuh menahan seluruh hadiah Goblin
         assertThrows(InventoryFullException.class, () -> controller.claimBossReward(goblinBoss.getId()));
         Character activeAfterGoblin = controller.getState().getUser().getCharacter();
         assertEquals(0, activeAfterGoblin.getXp());
         assertEquals(0, activeAfterGoblin.getInventory().getGold());
         assertFalse(((BossQuest) controller.getQuestById(goblinBoss.getId())).isBattleRewardClaimed());
 
-        // Kosongkan 1 slot pada state aktif terkini, restart, lalu klaim tepat sekali dengan 1 kali tulis
         Inventory activeInv = activeAfterGoblin.getInventory();
         activeInv.removeItem(activeInv.getItems().getFirst());
         controller.logout();
@@ -156,8 +144,6 @@ class BossRewardPersistenceTest {
         assertTrue(afterGoblinDisk.getUser().getCharacter().getInventory().getItems().stream()
                 .anyMatch(item -> "goblin_fang".equals(item.getId())));
 
-        // 2. Dragon Lv1 (tetap 150 XP / 80 Gold / dragon_scale; 60 + 150 = 210 XP -> naik ke Lv2 sisa 110 XP,
-        //    Lv2 butuh 150 XP sehingga tepat Lv2 XP=110) dengan uji tas penuh + gagal simpan rollback + klaim ulang
         BossQuest dragonBoss = afterGoblinRestart.createBossQuest("Boss Dragon", "",
                 LocalDate.now().plusDays(5), Difficulty.EXTREME, MonsterType.DRAGON, List.of("Sub 1"));
         afterGoblinRestart.toggleSubTask(dragonBoss.getId(), 0);
@@ -167,13 +153,11 @@ class BossRewardPersistenceTest {
         fightToWin(afterGoblinRestart, dragonEngine);
         assertEquals(BattleState.WON, dragonEngine.getState());
 
-        // Tas sudah penuh kembali (19 filler + goblin_fang = 20) -> seluruh hadiah Dragon ditahan
         assertThrows(InventoryFullException.class, () -> afterGoblinRestart.claimBossReward(dragonBoss.getId()));
         assertEquals(1, afterGoblinRestart.getState().getUser().getCharacter().getLevel());
         assertEquals(60, afterGoblinRestart.getState().getUser().getCharacter().getXp());
         assertEquals(30, afterGoblinRestart.getState().getUser().getCharacter().getInventory().getGold());
 
-        // Kosongkan 1 slot lalu suntikkan kegagalan simpan -> rollback item, XP/level, gold, statistik, dan flag
         Inventory dragInv = afterGoblinRestart.getState().getUser().getCharacter().getInventory();
         dragInv.removeItem(dragInv.getItems().getFirst());
         repo.failNextSave = true;
@@ -192,7 +176,6 @@ class BossRewardPersistenceTest {
         assertEquals(150, rolledBackDragon.getPendingBattleReward().getXp());
         assertEquals(80, rolledBackDragon.getPendingBattleReward().getGold());
 
-        // Klaim ulang berhasil tepat sekali dengan 1 kali tulis
         repo.armSingleWriteTrap();
         Reward dragonClaimed = afterGoblinRestart.claimBossReward(dragonBoss.getId());
         assertEquals(1, repo.disarmAndGetWrites());
@@ -214,7 +197,6 @@ class BossRewardPersistenceTest {
                 .anyMatch(item -> "dragon_scale".equals(item.getId())));
         assertThrows(IllegalStateException.class, () -> afterGoblinRestart.claimBossReward(dragonBoss.getId()));
 
-        // 3. Pending reward pra-perubahan yang sudah tersimpan di disk mempertahankan angka lama (100 XP / 50 Gold)
         BossQuest legacyRewardBoss = afterGoblinRestart.createBossQuest("Boss Pra-Perubahan", "",
                 LocalDate.now().plusDays(5), Difficulty.EXTREME, MonsterType.DRAGON, List.of("Sub 1"));
         Reward preChangeDragonReward = new Reward(100, 50,
@@ -259,7 +241,6 @@ class BossRewardPersistenceTest {
             controller.battleAction(BattleAction.ATTACK, 0);
         }
 
-        // Suntikkan IOException pada aksi terakhir yang memenangkan battle
         repo.failNextSave = true;
         boolean failedOnWin = false;
         while (engine.getState() == BattleState.PLAYER_TURN) {
@@ -274,7 +255,6 @@ class BossRewardPersistenceTest {
         assertEquals(BattleState.WON, engine.getState());
         assertTrue(controller.isBattleVictorySavePending());
 
-        // Sesi aktif dan disk sama-sama belum mencatat kemenangan atau statistik
         BossQuest activeBoss = (BossQuest) controller.getQuestById(boss.getId());
         assertFalse(activeBoss.isBossDefeated());
         assertEquals(0, controller.getStats().getBossesDefeated());
@@ -282,17 +262,14 @@ class BossRewardPersistenceTest {
         assertFalse(((BossQuest) diskBeforeRetry.getQuestManager().findById(boss.getId())).isBossDefeated());
         assertEquals(0, diskBeforeRetry.getStats().getBossesDefeated());
 
-        // Klaim dicegah sampai simpan kemenangan berhasil
         assertThrows(IllegalStateException.class, () -> controller.claimBossReward(boss.getId()));
 
-        // Coba simpan ulang berhasil -> statistik tercatat tepat sekali
         controller.retrySaveBattleResult();
         assertFalse(controller.isBattleVictorySavePending());
         assertEquals(1, controller.getStats().getBossesDefeated());
         BossQuest savedBoss = (BossQuest) controller.getQuestById(boss.getId());
         assertTrue(savedBoss.hasPendingBattleReward());
 
-        // Klaim sekarang berhasil
         Reward claimed = controller.claimBossReward(boss.getId());
         assertEquals(engine.getResult().getReward(), claimed);
         assertEquals(1, controller.getStats().getBossesDefeated());
@@ -304,7 +281,7 @@ class BossRewardPersistenceTest {
         GameController controller = new GameController(repo);
         controller.register("hero2", "secret123");
         controller.createCharacter("Warrior", "Hero2");
-        controller.getState().getUser().getCharacter().gainXP(90); // dekat batas naik level (100)
+        controller.getState().getUser().getCharacter().gainXP(90);
         controller.saveNow();
 
         BossQuest boss = controller.createBossQuest("Boss Level Up", "",
@@ -316,7 +293,6 @@ class BossRewardPersistenceTest {
         repo.failNextSave = true;
         assertThrows(UncheckedIOException.class, () -> controller.claimBossReward(boss.getId()));
 
-        // Seluruh efek ter-rollback termasuk level, XP, gold, item, flag klaim, dan payload
         Character activeHero = controller.getState().getUser().getCharacter();
         BossQuest activeBoss = (BossQuest) controller.getQuestById(boss.getId());
         assertEquals(1, activeHero.getLevel());
@@ -327,13 +303,11 @@ class BossRewardPersistenceTest {
         assertFalse(activeBoss.isBattleRewardClaimed());
         assertEquals(expectedReward, activeBoss.getPendingBattleReward());
 
-        // Disk juga bersih
         GameState diskState = repo.load("hero2");
         assertEquals(1, diskState.getUser().getCharacter().getLevel());
         assertEquals(90, diskState.getUser().getCharacter().getXp());
         assertFalse(((BossQuest) diskState.getQuestManager().findById(boss.getId())).isBattleRewardClaimed());
 
-        // Coba lagi berhasil dengan naik level
         Reward claimed = controller.claimBossReward(boss.getId());
         assertEquals(expectedReward, claimed);
         assertEquals(2, controller.getState().getUser().getCharacter().getLevel());
@@ -349,27 +323,24 @@ class BossRewardPersistenceTest {
         BossQuest boss = controller.createBossQuest("Boss Lama Ambigu", "",
                 LocalDate.now().plusDays(5), Difficulty.EASY, MonsterType.SLIME, List.of("Sub 1"));
 
-        // Simulasikan simpanan lama: bossDefeated=true, battleRewardClaimed=false, pendingBattleReward=null
         boss.markBossDefeated();
         controller.saveNow();
         controller.logout();
 
         GameController reopened = new GameController(repo);
         reopened.login("legacy", "secret123");
-        reopened.getState().rewire(); // rewire dua kali tetap aman
+        reopened.getState().rewire();
         BossQuest loadedBoss = (BossQuest) reopened.getQuestById(boss.getId());
         assertTrue(loadedBoss.isBattleRewardAmbiguous());
         assertFalse(loadedBoss.hasPendingBattleReward());
         assertFalse(loadedBoss.isBattleRewardClaimed());
 
-        // Klaim dan battle ulang ditolak tanpa mengubah data
         assertThrows(IllegalStateException.class, () -> reopened.claimBossReward(boss.getId()));
         assertThrows(IllegalStateException.class, () -> reopened.startBossBattle(boss.getId()));
         assertEquals(0, reopened.getState().getUser().getCharacter().getXp());
         assertEquals(0, reopened.getState().getUser().getCharacter().getInventory().getGold());
 
-        // Uji .dat rusak dengan .bak valid -> pulih dari backup
-        reopened.saveNow(); // pastikan .bak dibuat
+        reopened.saveNow();
         Path dat = folder.resolve("legacy.dat");
         Path bak = folder.resolve("legacy.dat.bak");
         assertTrue(Files.exists(bak));
@@ -377,7 +348,6 @@ class BossRewardPersistenceTest {
         GameState recovered = repo.load("legacy");
         assertTrue(recovered.isRecoveredFromBackup());
 
-        // Kedua berkas rusak -> lempar IOException
         Files.writeString(bak, "also-corrupted");
         assertThrows(IOException.class, () -> repo.load("legacy"));
     }
@@ -399,7 +369,6 @@ class BossRewardPersistenceTest {
             controller.battleAction(BattleAction.ATTACK, 0);
         }
 
-        // Gagal simpan pada pukulan terakhir kemenangan
         repo.failNextSave = true;
         boolean caught = false;
         while (engine.getState() == BattleState.PLAYER_TURN) {
@@ -415,33 +384,27 @@ class BossRewardPersistenceTest {
         int hpAfterBattle = controller.getState().getUser().getCharacter().getHp();
         Reward expectedReward = engine.getResult().getReward();
 
-        // Mulai boss lain ditolak saat kemenangan tertunda simpan
         assertThrows(IllegalStateException.class, () -> controller.startBossBattle(boss2.getId()));
 
-        // Coba retry lagi yang juga gagal -> tetap pending, tidak menggandakan statistik
         repo.failNextSave = true;
         assertThrows(UncheckedIOException.class, controller::retrySaveBattleResult);
         assertTrue(controller.isBattleVictorySavePending());
         assertEquals(0, controller.getStats().getBossesDefeated());
 
-        // Logout saat kemenangan tertunda simpan ditolak sebelum menyentuh disk dan mempertahankan sesi
         assertThrows(IllegalStateException.class, controller::logout);
         assertNotNull(controller.getState());
         assertTrue(controller.isBattleVictorySavePending());
 
-        // Close / saveNow gagal mempertahankan sesi dan tidak menulis HP berkurang tanpa kemenangan
         repo.failNextSave = true;
         assertThrows(IOException.class, controller::saveNow);
         assertNotNull(controller.getState());
         assertTrue(controller.isBattleVictorySavePending());
 
-        // Close / saveNow saat disk kembali normal -> menyimpan kemenangan tepat sekali (bukan HP tanpa kemenangan)
         controller.saveNow();
         assertFalse(controller.isBattleVictorySavePending());
         assertEquals(1, controller.getStats().getBossesDefeated());
         assertThrows(IllegalStateException.class, controller::retrySaveBattleResult);
 
-        // Login ulang segar: HP, statistik=1, pending reward tersedia dan dapat diklaim tepat sekali
         GameController fresh = new GameController(repo);
         fresh.login("winretry", "secret123");
         assertEquals(hpAfterBattle, fresh.getState().getUser().getCharacter().getHp());
@@ -470,7 +433,6 @@ class BossRewardPersistenceTest {
         BossQuest undefeatedBoss = controller.createBossQuest("Boss Biasa", "",
                 LocalDate.now().plusDays(5), Difficulty.EASY, MonsterType.SLIME, List.of("Sub 1"));
 
-        // Penuhi tas 20 slot lalu menangkan pendingBoss
         Inventory inv = controller.getState().getUser().getCharacter().getInventory();
         for (int i = 0; i < Inventory.INITIAL_CAPACITY; i++) {
             inv.addItem(new Consumable("f_" + i, "Filler " + i, 1, EffectType.HEAL_HP, 5));
@@ -483,7 +445,6 @@ class BossRewardPersistenceTest {
         controller.saveNow();
         controller.logout();
 
-        // Reload: hapus pending & ambigu ditolak; hapus boss biasa diizinkan
         GameController reopened = new GameController(repo);
         reopened.login("delguard", "secret123");
         assertThrows(IllegalStateException.class, () -> reopened.deleteQuest(pendingBoss.getId()));
@@ -491,7 +452,6 @@ class BossRewardPersistenceTest {
         assertTrue(reopened.deleteQuest(undefeatedBoss.getId()));
         assertNull(reopened.getQuestById(undefeatedBoss.getId()));
 
-        // Kosongkan 1 slot, klaim reward -> sekarang penghapusan diizinkan
         Inventory reloadedInv = reopened.getState().getUser().getCharacter().getInventory();
         reloadedInv.removeItem(reloadedInv.getItems().getFirst());
         reopened.claimBossReward(pendingBoss.getId());

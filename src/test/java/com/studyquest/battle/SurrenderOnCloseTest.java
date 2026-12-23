@@ -25,7 +25,6 @@ import com.studyquest.system.GameState;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** G7: menutup aplikasi di tengah battle sama dengan menyerah dan hanya menyimpan satu kali. */
 class SurrenderOnCloseTest {
     @TempDir Path folder;
 
@@ -113,7 +112,6 @@ class SurrenderOnCloseTest {
         BattleResult firstResult = engine.getResult();
         int logCountAfterFirstAttempt = engine.getLog().getEntries().size();
 
-        // Idempotence: memanggil surrenderBattleIfActive lagi tetap mempertahankan pending state tanpa mutasi ganda
         controller.surrenderBattleIfActive();
         assertTrue(controller.isBattleLossSavePending());
         assertSame(firstResult, engine.getResult());
@@ -131,7 +129,6 @@ class SurrenderOnCloseTest {
         Character reloadedHero = repository.load("Deo").getUser().getCharacter();
         assertEquals(1, reloadedHero.getHp());
 
-        // Setelah tersimpan, controller kembali mengizinkan battle ulang
         BattleEngine rebattle = controller.startBossBattle(boss.getId());
         assertNotNull(rebattle);
         assertEquals(BattleState.PLAYER_TURN, rebattle.getState());

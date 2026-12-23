@@ -141,7 +141,6 @@ class MonsterTest {
         assertEquals(80, dragonLv1.getReward().getGold());
         assertDrop(dragonLv1.getReward().getBonusItem(), "dragon_scale", "Sisik Dragon", 50, EffectType.HEAL_HP, 50);
 
-        // Pembulatan ke bilangan bulat terdekat untuk pecahan .5 (15 x 1,1 = 16,5 -> 17)
         Monster slimeLv2 = MonsterFactory.create(MonsterType.SLIME, 2);
         assertEquals(33, slimeLv2.getReward().getXp());
         assertEquals(17, slimeLv2.getReward().getGold());

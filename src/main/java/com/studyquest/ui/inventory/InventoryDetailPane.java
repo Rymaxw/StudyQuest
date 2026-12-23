@@ -15,7 +15,6 @@ import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
 
-/** Sub-komponen panel Detail & Aksi pada InventoryPanel (S08). */
 final class InventoryDetailPane {
     private final Label detailTitle = new Label();
     private final Label detailMeta = new Label();

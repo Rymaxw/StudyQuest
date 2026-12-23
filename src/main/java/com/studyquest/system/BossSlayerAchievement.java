@@ -1,6 +1,5 @@
 package com.studyquest.system;
 
-/** Jumlah kemenangan battle, terpisah dari klaim reward dan status tugas. */
 public final class BossSlayerAchievement extends Achievement {
     private static final long serialVersionUID = 1L;
 

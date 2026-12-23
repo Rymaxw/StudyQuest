@@ -241,7 +241,7 @@ class ArmoryV7UiIT {
         controller.register("rarityui", "secret123");
         controller.createCharacter("Warrior", "Rara");
         Character character = controller.getState().getUser().getCharacter();
-        character.getInventory().addGold(10000); // Lv1 kaya -> high-tier terkunci oleh level (under-level)
+        character.getInventory().addGold(10000);
         controller.saveNow();
 
         Stage stage = fx(Stage::new);
@@ -258,8 +258,6 @@ class ArmoryV7UiIT {
                 return r;
             });
 
-            // 1. State under-level (Lv1, 10000 gold): high-tier disabled mempertahankan warna rarity,
-            //    common disabled tetap -disabled-ink (#53514d), lalu recycle high -> common -> high
             fx(() -> {
                 router.show("S09");
                 layout(root);
@@ -276,7 +274,6 @@ class ArmoryV7UiIT {
                 assertCatalogCellRarity(catalog, root, "IRON_SWORD", Rarity.COMMON, true, false,
                         Color.web("#53514d"), null, null);
 
-                // Recycle dari tier puncak ke common aktif (POT_HP minLv 1) lalu kembali ke DIVINE
                 assertCatalogCellRarity(catalog, root, "POT_HP", Rarity.COMMON, false, false,
                         Color.web("#6c5037"), null, null);
                 assertCatalogCellRarity(catalog, root, "COSMIC_SWORD", Rarity.DIVINE, true, false,
@@ -284,7 +281,6 @@ class ArmoryV7UiIT {
                 return null;
             });
 
-            // 2. State insufficient gold (Lv25, 0 gold): terkunci oleh gold
             while (character.getLevel() < 25) {
                 character.gainXP(character.xpToNextLevel());
             }
@@ -307,7 +303,6 @@ class ArmoryV7UiIT {
                 return null;
             });
 
-            // 3. State enabled & selected (Lv25, 50000 gold) + verifikasi InventoryDetailPane detailScroll
             character.getInventory().addGold(50000);
             controller.saveNow();
 
@@ -323,7 +318,6 @@ class ArmoryV7UiIT {
                 assertCatalogCellRarity(catalog, root, "COSMIC_SWORD", Rarity.DIVINE, false, true,
                         Color.web("#50187a"), Color.web("#f3e8ff"), Color.web("#7634b1"));
 
-                // Recycle kembali ke COMMON lalu kembali ke LEGEND enabled
                 assertCatalogCellRarity(catalog, root, "POT_HP", Rarity.COMMON, false, false,
                         Color.web("#6c5037"), null, null);
                 assertCatalogCellRarity(catalog, root, "SUN_SWORD", Rarity.LEGEND, false, false,

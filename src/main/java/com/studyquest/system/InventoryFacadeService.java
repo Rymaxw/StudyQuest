@@ -10,7 +10,6 @@ import com.studyquest.item.Equipment;
 import com.studyquest.item.Inventory;
 import com.studyquest.item.Item;
 
-/** Delegasi internal GameController untuk transaksi copy-on-write Inventory dan Shop (Modul 3). */
 final class InventoryFacadeService {
     record SellResult(GameState state, int earned) {}
     record UseResult(GameState state, boolean used) {}

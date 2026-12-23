@@ -13,7 +13,6 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
-/** Bilah header HUD dan footer petunjuk interaksi untuk HubView (S04). */
 final class HubHudBar {
     private final StackPane portraitFrame = new StackPane();
     private final Label hud = new Label();

@@ -1,6 +1,5 @@
 package com.studyquest.system;
 
-/** Rentetan tugas tepat waktu, tanpa syarat login harian. */
 public final class StreakAchievement extends Achievement {
     private static final long serialVersionUID = 1L;
 

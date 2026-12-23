@@ -1,13 +1,7 @@
 package com.studyquest.system;
 
-/** Penerima kejadian dari QuestManager. */
 @FunctionalInterface
 public interface GameEventListener {
-    /**
-     * Menerima satu kejadian setelah perubahan status berhasil.
-     * Penerbit mengirim QUEST_OVERDUE sekali per quest, sebelum penyelesaian telat atau gagal.
-     *
-     * @param event kejadian yang akan diproses
-     */
+    /** Penerbit mengirim QUEST_OVERDUE tepat sekali sebelum penyelesaian telat atau gagal. */
     void onEvent(GameEvent event);
 }

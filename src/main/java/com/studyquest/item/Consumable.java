@@ -31,12 +31,6 @@ public class Consumable extends Item implements Usable {
         return target != null && target.getHp() > 0 && target.getLevel() >= getMinLevel();
     }
 
-    /**
-     * Menerapkan efek consumable pada karakter jika memenuhi syarat pemakaian.
-     *
-     * @param target karakter penerima efek
-     * @return true jika efek berhasil diterapkan
-     */
     @Override
     public boolean use(Character target) {
         if (!canUse(target)) {

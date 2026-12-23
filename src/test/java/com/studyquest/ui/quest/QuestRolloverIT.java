@@ -31,9 +31,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import com.studyquest.ui.Router;
 
-/**
- * Uji UI S05/S06/S12 melewati pergantian hari dengan Clock terkendali tanpa mengubah jam OS (Fix F).
- */
 class QuestRolloverIT {
     private static final ZoneId ZONE = ZoneId.of("Asia/Jakarta");
 
@@ -72,12 +69,10 @@ class QuestRolloverIT {
             stage.setScene(scene);
             Router router = new Router(controller, stage, root);
 
-            // Buka S05 pada 23:59
             router.show("S05");
             root.applyCss();
             root.layout();
 
-            // Majukan clock ke 00:01 keesokan hari dan kembali/refresh S05
             clock.set(LocalDateTime.of(2026, 12, 11, 0, 1));
             router.show("S05");
             root.applyCss();
@@ -89,14 +84,12 @@ class QuestRolloverIT {
             assertEquals(QuestStatus.ACTIVE, controller.getQuestById(daily.getId()).getStatus());
             assertEquals(0, controller.getStats().getCurrentStreak());
 
-            // Hapus weekly sesudah tengah malam dan cek S12 -> streak 0
             controller.deleteQuest(weekly.getId());
             router.show("S12");
             root.applyCss();
             root.layout();
             assertEquals("0 tugas", ((Label) root.lookup("#stats-streak")).getText());
 
-            // Selesaikan Daily di hari baru -> S12 menampilkan streak 1
             controller.completeQuest(daily.getId());
             router.show("S12");
             root.applyCss();
@@ -109,7 +102,6 @@ class QuestRolloverIT {
         Platform.runLater(task);
         task.get(20, TimeUnit.SECONDS);
 
-        // Login ulang -> streak 1 tetap tersimpan
         controller.logout();
         GameController reopened = new GameController(repo, clock);
         reopened.login("uiroll", "secret123");

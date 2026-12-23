@@ -5,7 +5,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-/** Memperbarui statistik sekali, lalu memeriksa semua pencapaian pada tanggal kejadian. */
 public final class AchievementTracker implements GameEventListener, Serializable {
     private static final long serialVersionUID = 1L;
 
@@ -17,7 +16,6 @@ public final class AchievementTracker implements GameEventListener, Serializable
         registerDefaults();
     }
 
-    /** Nilai awal untuk tiga kelompok pencapaian sesuai BSD bagian 9. */
     private void registerDefaults() {
         register(new QuestCountAchievement("First Blood", 1));
         register(new QuestCountAchievement("Rajin Pangkal Pandai", 10));
@@ -37,7 +35,6 @@ public final class AchievementTracker implements GameEventListener, Serializable
         achievements.add(achievement);
     }
 
-    /** Event selain progres akademik dan kemenangan tidak menambah XP quest. */
     @Override
     public void onEvent(GameEvent event) {
         switch (event.getType()) {

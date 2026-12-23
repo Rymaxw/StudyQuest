@@ -15,7 +15,6 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.shape.SVGPath;
 
-/** S11, dibuka dari Rak Prestasi. */
 public final class AchievementPanel extends ProgressPanel {
     private static final DateTimeFormatter DATE =
             DateTimeFormatter.ofPattern("d MMM uuuu", Locale.forLanguageTag("id-ID"));
@@ -69,7 +68,6 @@ public final class AchievementPanel extends ProgressPanel {
     }
 
     private StackPane icon(boolean earned) {
-        // Medali dan gembok berpola piksel. Teks status tetap tersedia di samping ikon.
         SVGPath shape = new SVGPath();
         shape.setContent(earned
                 ? "M2 0H10V4H14V8H18V4H22V0H30V6H26V10H22V12H26V16H30V28H26V32H6V28H2V16H6V12H10V10H6V6H2Z "

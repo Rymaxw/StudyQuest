@@ -61,12 +61,6 @@ public class Equipment extends Item implements Usable {
         return target != null && target.getLevel() >= getMinLevel();
     }
 
-    /**
-     * Memasang equipment pada karakter (melalui Inventory jika tersedia).
-     *
-     * @param target karakter yang akan memakai equipment
-     * @return true jika equipment berhasil dipasang
-     */
     @Override
     public boolean use(Character target) {
         if (!canUse(target) || this.equipped || target.getInventory() == null) {
@@ -128,10 +122,6 @@ public class Equipment extends Item implements Usable {
         this.equipped = true;
     }
 
-    /**
-     * Menaikkan level tempa equipment sebesar 1 (maksimal +5).
-     * Bonus ATK/INT yang tidak nol bertambah +1 dan bonus HP yang tidak nol bertambah +5.
-     */
     public void upgrade() {
         if (!canUpgrade()) {
             throw new IllegalStateException("Equipment sudah mencapai level upgrade maksimal (+" + MAX_UPGRADE_LEVEL + ").");
@@ -145,11 +135,6 @@ public class Equipment extends Item implements Usable {
         this.upgradeLevel++;
     }
 
-    /**
-     * Menghitung biaya gold untuk upgrade level berikutnya: 50 x (upgradeLevel + 1).
-     *
-     * @return biaya upgrade dalam gold
-     */
     public int getUpgradeCost() {
         return Math.multiplyExact(UPGRADE_BASE_COST, this.upgradeLevel + 1);
     }

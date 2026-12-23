@@ -21,7 +21,6 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.stage.Window;
 
-/** Panel S09: Toko untuk pembelian katalog, penjualan item, perluasan tas, dan upgrade equipment. */
 public final class ShopPanel implements Panel {
     private final GameController controller;
     private final StackPane view = new StackPane();

@@ -7,10 +7,6 @@ import java.util.List;
 import java.util.Objects;
 import com.studyquest.battle.MonsterType;
 
-/**
- * Boss Quest untuk tugas besar atau ujian dengan sub-tugas pelemah boss,
- * reward akademik 4x, serta status battle dan klaim reward terpisah (O-CLAIM).
- */
 public class BossQuest extends Quest {
     private static final long serialVersionUID = 1L;
 
@@ -69,11 +65,6 @@ public class BossQuest extends Quest {
         return SubTaskSupport.areAllDone(doneFlags);
     }
 
-    /**
-     * Menghitung progres penyelesaian sub-tugas pada rentang 0,0 sampai 1,0 (TRD §7).
-     *
-     * @return rasio sub-tugas yang sudah dicentang
-     */
     public double getSubTaskProgress() {
         return SubTaskSupport.progress(subTasks, doneFlags);
     }
@@ -91,45 +82,25 @@ public class BossQuest extends Quest {
                 subTasks, doneFlags, newSubTasks, status, EMPTY_SUBTASKS_MESSAGE);
     }
 
-    /**
-     * Menandai tugas akademik Boss Quest telah selesai (TRD §7).
-     * Hanya diizinkan jika seluruh sub-tugas sudah dicentang (O-CLAIM).
-     */
     public void markAcademicCompleted() {
         markAcademicCompleted(LocalDate.now());
     }
 
-    /**
-     * Varian deterministik {@link #markAcademicCompleted()} dengan tanggal penyelesaian.
-     * Menyatukan pembaruan status COMPLETED, completedAt, dan academicDone tanpa menyentuh status battle.
-     */
     public void markAcademicCompleted(LocalDate today) {
         Objects.requireNonNull(today, "Tanggal penyelesaian wajib diisi.");
         validateBeforeComplete(today);
         applyAcademicCompletedState(today);
     }
 
-    /**
-     * True jika flag academicDone bertentangan dengan status quest (riwayat simpanan lama).
-     */
     public boolean isAcademicStateInconsistent() {
         return (academicDone && status != QuestStatus.COMPLETED)
                 || (!academicDone && status == QuestStatus.COMPLETED);
     }
 
-    /**
-     * Menandai monster pada Boss Quest telah dikalahkan di battle (TRD §7).
-     * Tidak mengubah status tugas akademik maupun sub-tugas.
-     */
     public void markBossDefeated() {
         this.bossDefeated = true;
     }
 
-    /**
-     * Menandai monster pada Boss Quest dikalahkan beserta payload reward battle yang tertunda.
-     *
-     * @param pendingReward reward nyata hasil kemenangan battle untuk diklaim tepat sekali
-     */
     public void markBossDefeated(Reward pendingReward) {
         Objects.requireNonNull(pendingReward, "Reward battle tertunda wajib diisi.");
         if (battleRewardClaimed) {
@@ -139,31 +110,19 @@ public class BossQuest extends Quest {
         this.pendingBattleReward = pendingReward;
     }
 
-    /**
-     * Mengembalikan payload reward battle yang sedang menunggu diklaim, atau null jika tidak ada.
-     */
     public Reward getPendingBattleReward() {
         return pendingBattleReward;
     }
 
-    /**
-     * True jika boss sudah dikalahkan, reward belum diklaim, dan payload reward tertunda tersedia.
-     */
     public boolean hasPendingBattleReward() {
         return bossDefeated && !battleRewardClaimed && pendingBattleReward != null;
     }
 
-    /**
-     * True jika boss tercatat kalah dan flag klaim masih false, tetapi payload reward tidak ada
-     * (riwayat simpanan lama yang ambigu; tidak boleh dibayar otomatis).
-     */
+    /** Menandai simpanan lama tanpa payload reward tertunda yang tidak boleh dibayar otomatis. */
     public boolean isBattleRewardAmbiguous() {
         return bossDefeated && !battleRewardClaimed && pendingBattleReward == null;
     }
 
-    /**
-     * True jika kombinasi flag battle dan payload reward tidak konsisten.
-     */
     public boolean isBattleStateInconsistent() {
         if (!bossDefeated && (battleRewardClaimed || pendingBattleReward != null)) {
             return true;
@@ -171,18 +130,10 @@ public class BossQuest extends Quest {
         return bossDefeated && battleRewardClaimed && pendingBattleReward != null;
     }
 
-    /**
-     * Mengecek apakah reward battle monster pada Boss Quest sudah diklaim (TRD §7).
-     *
-     * @return true jika reward battle sudah diklaim
-     */
     public boolean isBattleRewardClaimed() {
         return battleRewardClaimed;
     }
 
-    /**
-     * Menandai reward battle monster sudah diklaim dan menolak klaim kedua (TRD §7).
-     */
     public void markBattleRewardClaimed() {
         if (battleRewardClaimed) {
             throw new IllegalStateException("Reward battle boss sudah diklaim.");
@@ -191,9 +142,6 @@ public class BossQuest extends Quest {
         this.pendingBattleReward = null;
     }
 
-    /**
-     * Memulihkan state klaim reward battle apabila penyimpanan disk gagal pada transaksi klaim.
-     */
     public void restorePendingBattleReward(Reward pendingReward) {
         Objects.requireNonNull(pendingReward, "Reward battle tertunda wajib diisi.");
         this.battleRewardClaimed = false;

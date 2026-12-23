@@ -134,7 +134,6 @@ class BattleBalancingTest {
         assertEquals(400, extremeAcademic.getXp());
         assertEquals(200, extremeAcademic.getGold());
 
-        // Pasangan bebas pada Lv1: Dragon 150/80 vs Easy/Medium/Hard/Extreme
         Reward dragonLv1 = MonsterFactory.create(MonsterType.DRAGON, 1).getReward();
         assertEquals(150, dragonLv1.getXp());
         assertEquals(80, dragonLv1.getGold());
@@ -142,7 +141,6 @@ class BattleBalancingTest {
         assertTrue(dragonLv1.getXp() < mediumAcademic.getXp() && dragonLv1.getGold() == mediumAcademic.getGold());
         assertTrue(dragonLv1.getXp() < hardAcademic.getXp() && dragonLv1.getGold() < hardAcademic.getGold());
 
-        // Titik persilangan Dragon vs Extreme tepat waktu (400 XP / 200 Gold)
         Reward dragonLv16 = MonsterFactory.create(MonsterType.DRAGON, 16).getReward();
         assertEquals(375, dragonLv16.getXp());
         assertEquals(200, dragonLv16.getGold());

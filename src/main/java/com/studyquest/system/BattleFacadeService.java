@@ -20,7 +20,6 @@ import com.studyquest.quest.BossQuest;
 import com.studyquest.quest.Quest;
 import com.studyquest.quest.Reward;
 
-/** Delegasi internal GameController untuk sesi Boss Battle, pending-save, dan klaim reward (Modul 4 & 5). */
 final class BattleFacadeService {
     private final DataRepository repository;
     private final Supplier<GameState> stateGetter;

@@ -29,7 +29,6 @@ import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 
-/** Panel S08: Inventaris, pemakaian consumable, dan pemasangan atau pelepasan equipment. */
 public final class InventoryPanel implements Panel {
     private final GameController controller;
     private final StackPane view = new StackPane();
